@@ -1,0 +1,33 @@
+# Dependency manifest for the backend service.
+#
+# This exists rather than relying on requirements.txt alone because Vercel's
+# builder resolves dependencies with uv, and because a global gitignore rule
+# excluding `requirements.txt` is common enough that a deploy silently
+# installing nothing is a real failure mode. requirements.txt is kept for local
+# `pip install -r`.
+
+[project]
+name = "todo-list-backend"
+version = "0.1.0"
+description = "REST API and MCP server for the todo list app."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-dotenv>=1.0",
+    "mcp>=2.1",
+]
+
+[project.optional-dependencies]
+# Only needed to serve the app locally; Vercel runs the ASGI app itself.
+dev = ["uvicorn[standard]>=0.30"]
+
+[tool.uv]
+# This is an application, not a library — don't try to build and install it.
+package = false
+
+[tool.vercel]
+entrypoint = "app.main:app"
