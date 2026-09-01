@@ -1,5 +1,8 @@
 # Python
 backend/.venv/
+# A global gitignore rule for requirements.txt would otherwise keep this out of
+# the repo, and the deploy would install no dependencies at all.
+!backend/requirements.txt
 __pycache__/
 *.py[cod]
 .env
