@@ -50,50 +50,25 @@ def _build_engine() -> AsyncEngine:
     )
 
 
-# Built on first use, not at import. A malformed DATABASE_URL raises inside
-# create_async_engine; doing that at import time takes down the whole process,
-# including the /health endpoint whose job is to explain what went wrong.
-_engine: AsyncEngine | None = None
-_sessionmaker: async_sessionmaker[AsyncSession] | None = None
+engine: AsyncEngine = _build_engine()
 
-
-def get_engine() -> AsyncEngine:
-    global _engine
-    if _engine is None:
-        _engine = _build_engine()
-    return _engine
-
-
-def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
-    global _sessionmaker
-    if _sessionmaker is None:
-        _sessionmaker = async_sessionmaker(
-            bind=get_engine(),
-            expire_on_commit=False,
-            autoflush=False,
-        )
-    return _sessionmaker
-
-
-async def dispose() -> None:
-    """Close the pool, if one was ever opened."""
-    global _engine, _sessionmaker
-    if _engine is not None:
-        await _engine.dispose()
-    _engine = None
-    _sessionmaker = None
+SessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
+    bind=engine,
+    expire_on_commit=False,
+    autoflush=False,
+)
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
     """FastAPI dependency: one session per request."""
-    async with get_sessionmaker()() as session:
+    async with SessionLocal() as session:
         yield session
 
 
 @asynccontextmanager
 async def session_scope() -> AsyncIterator[AsyncSession]:
     """Standalone session for callers outside the request cycle (MCP tools)."""
-    async with get_sessionmaker()() as session:
+    async with SessionLocal() as session:
         yield session
 
 
@@ -101,5 +76,5 @@ async def ping() -> None:
     """Fail fast at startup if the database is unreachable."""
     from sqlalchemy import text
 
-    async with get_engine().connect() as conn:
+    async with engine.connect() as conn:
         await conn.execute(text("select 1"))

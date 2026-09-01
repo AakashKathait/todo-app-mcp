@@ -15,7 +15,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
 from mcp.server.transport_security import TransportSecuritySettings
-from sqlalchemy.engine import make_url
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
@@ -108,38 +107,6 @@ def _build_mcp_asgi_app():
 
 
 # ---------------------------------------------------------------------------
-# Diagnostics
-# ---------------------------------------------------------------------------
-def _database_target() -> str:
-    """host:port/database from DATABASE_URL, credentials removed."""
-    try:
-        url = make_url(settings.database_url)
-    except Exception:
-        return "unparseable DATABASE_URL"
-
-    if url.host is None:
-        return "no host in DATABASE_URL"
-    return f"{url.host}:{url.port or 5432}/{url.database or '?'}"
-
-
-def _scrub(text: str) -> str:
-    """Keep a driver message from echoing the password back over HTTP.
-
-    Only substrings long enough to actually be a password are replaced: a short
-    one would match ordinary words in the message and mangle it into
-    nonsense ("servname ***rovided"), which costs more than it protects.
-    """
-    try:
-        password = make_url(settings.database_url).password
-    except Exception:
-        return text
-
-    if not password or len(password) < 6:
-        return text
-    return text.replace(password, "***")
-
-
-# ---------------------------------------------------------------------------
 # Lifespan
 # ---------------------------------------------------------------------------
 @asynccontextmanager
@@ -163,7 +130,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         logger.info("MCP server listening on %s", settings.mcp_path)
         yield
 
-    await db.dispose()
+    await db.engine.dispose()
 
 
 # ---------------------------------------------------------------------------
@@ -201,33 +168,20 @@ app.router.routes.append(
 
 @app.get("/health", tags=["meta"])
 async def health() -> dict[str, object]:
-    """Liveness plus a database round-trip.
-
-    On a failure this reports where it tried to connect and what the driver said,
-    with credentials stripped. A deployed app that only says "down" leaves you
-    guessing between a wrong host, a bad password and a missing table.
-    """
+    """Liveness plus a database round-trip, handy when debugging a tunnel."""
     database_ok = True
-    reason: str | None = None
     try:
         await db.ping()
-    except Exception as exc:
+    except Exception:
         database_ok = False
-        cause = exc.__cause__ or exc
-        text = str(cause).strip().splitlines()
-        reason = _scrub(text[0]) if text else type(cause).__name__
 
-    payload: dict[str, object] = {
+    return {
         "status": "ok" if database_ok else "degraded",
         "database": "up" if database_ok else "down",
-        "database_target": _database_target(),
         "mcp_endpoint": settings.mcp_path,
         "mcp_auth": "bearer" if settings.mcp_api_token else "none",
         "mode": "serverless" if settings.serverless else "server",
     }
-    if reason:
-        payload["database_error"] = reason
-    return payload
 
 
 @app.get("/", tags=["meta"])

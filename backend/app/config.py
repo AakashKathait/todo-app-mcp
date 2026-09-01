@@ -55,22 +55,6 @@ class Settings(BaseSettings):
     # is what you want while a tunnel URL keeps changing.
     mcp_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
-    @field_validator("database_url", mode="after")
-    @classmethod
-    def _normalise_driver(cls, value: str) -> str:
-        """Accept the connection string Supabase gives you, unmodified.
-
-        The dashboard hands out `postgresql://`, which SQLAlchemy resolves to
-        psycopg2 — a driver this app doesn't install, because it's async and
-        uses psycopg 3. Left alone that surfaces as ModuleNotFoundError at
-        import time, which reads like a broken deployment rather than a typo.
-        """
-        url = value.strip()
-        for prefix in ("postgresql://", "postgres://"):
-            if url.startswith(prefix):
-                return "postgresql+psycopg://" + url[len(prefix) :]
-        return url
-
     @field_validator("cors_origins", "mcp_allowed_hosts", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:
