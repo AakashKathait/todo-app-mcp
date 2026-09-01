@@ -1,0 +1,27 @@
+# Optional: a local Postgres for offline development, as a stand-in for Supabase.
+# Supabase is the intended database — this just lets you work without a network.
+#
+#   docker compose up -d
+#   docker compose exec -T db psql -U postgres postgres < db/schema.sql
+#
+# Then in backend/.env:
+#   DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - todo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  todo_pgdata:

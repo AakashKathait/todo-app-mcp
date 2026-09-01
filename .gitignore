@@ -1,0 +1,16 @@
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.env
+
+# Node / Next
+node_modules/
+.next/
+out/
+.env.local
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/

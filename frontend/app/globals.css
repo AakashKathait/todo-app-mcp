@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface: oklch(100% 0 0);
+  --color-surface-muted: oklch(97.5% 0.004 260);
+  --color-line: oklch(92% 0.006 260);
+  --color-ink: oklch(24% 0.02 260);
+  --color-ink-soft: oklch(52% 0.015 260);
+  --color-accent: oklch(56% 0.16 264);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  @theme {
+    --color-surface: oklch(21% 0.012 260);
+    --color-surface-muted: oklch(25% 0.014 260);
+    --color-line: oklch(32% 0.016 260);
+    --color-ink: oklch(95% 0.005 260);
+    --color-ink-soft: oklch(70% 0.015 260);
+    --color-accent: oklch(72% 0.14 264);
+  }
+}
+
+body {
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+}
+
+@keyframes flash {
+  from {
+    background-color: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Applied when a todo changes underneath us — i.e. Claude just touched it. */
+.flash {
+  animation: flash 1.6s ease-out;
+}

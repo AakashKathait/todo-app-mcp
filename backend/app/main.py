@@ -1,0 +1,194 @@
+"""FastAPI application: REST API for the web UI + MCP server for Claude.
+
+Both live in one process on one port, so a single tunnel or deployment exposes
+the app and the connector together.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+from starlette.types import Receive, Scope, Send
+
+from app import db
+from app.config import get_settings
+from app.mcp_server import mcp
+from app.routers import todos
+
+logger = logging.getLogger("todo-app")
+settings = get_settings()
+
+
+# ---------------------------------------------------------------------------
+# MCP endpoint
+# ---------------------------------------------------------------------------
+def _transport_security() -> TransportSecuritySettings:
+    """DNS-rebinding protection for the MCP endpoint.
+
+    Off unless MCP_ALLOWED_HOSTS is set, because tunnel hostnames change every
+    time you restart ngrok and a rejected Host header looks like a broken
+    connector. Set it once you have a stable domain.
+    """
+    if not settings.mcp_allowed_hosts:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", *settings.mcp_allowed_hosts],
+        allowed_origins=[
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            *(f"https://{host}" for host in settings.mcp_allowed_hosts),
+        ],
+    )
+
+
+class BearerTokenGate:
+    """Requires `Authorization: Bearer <MCP_API_TOKEN>` when a token is configured.
+
+    Claude's custom-connector UI sends this header when you paste the token in.
+    With MCP_API_TOKEN unset the endpoint is open — acceptable for a local POC,
+    never for a public URL.
+    """
+
+    def __init__(self, app: StreamableHTTPASGIApp, token: str) -> None:
+        self.app = app
+        self.token = token
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not self.token:
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers") or [])
+        provided = headers.get(b"authorization", b"").decode()
+        expected = f"Bearer {self.token}"
+
+        if not secrets.compare_digest(provided, expected):
+            response = JSONResponse(
+                {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
+                status_code=401,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+            await response(scope, receive, send)
+            return
+
+        await self.app(scope, receive, send)
+
+
+def _build_mcp_asgi_app():
+    """Create the Streamable HTTP ASGI app for the MCP server.
+
+    `streamable_http_app()` is what constructs the session manager, so it has to
+    be called even though we register the inner ASGI app on our own router: a
+    Starlette Mount would answer on `/mcp/` and redirect `/mcp`, and connector
+    URLs are written without the trailing slash.
+    """
+    mcp.streamable_http_app(
+        streamable_http_path=settings.mcp_path,
+        # Stateless: every POST carries everything needed to serve it, so a
+        # follow-up call landing on a different instance still works. Costs the
+        # server->client notification channel, which none of these tools use.
+        stateless_http=settings.serverless,
+        json_response=settings.serverless,
+        transport_security=_transport_security(),
+        host="0.0.0.0",
+    )
+    return BearerTokenGate(StreamableHTTPASGIApp(mcp.session_manager), settings.mcp_api_token)
+
+
+# ---------------------------------------------------------------------------
+# Lifespan
+# ---------------------------------------------------------------------------
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    try:
+        await db.ping()
+        logger.info("database reachable")
+    except Exception as exc:
+        # Almost always a placeholder or mistyped DATABASE_URL. Show the driver's
+        # one-line reason rather than a 40-frame SQLAlchemy traceback; the full
+        # thing is still available at debug level.
+        cause = exc.__cause__ or exc
+        reason = str(cause).strip().splitlines()[0] if str(cause).strip() else type(cause).__name__
+        logger.error("database unreachable: %s", reason)
+        logger.error("check DATABASE_URL in backend/.env — the API will start, but todo endpoints will fail")
+        logger.debug("database connection failed", exc_info=True)
+
+    # The MCP session manager owns the per-session task group; mounting the ASGI
+    # app ourselves means we have to run it ourselves too.
+    async with mcp.session_manager.run():
+        logger.info("MCP server listening on %s", settings.mcp_path)
+        yield
+
+    await db.engine.dispose()
+
+
+# ---------------------------------------------------------------------------
+# App
+# ---------------------------------------------------------------------------
+mcp_asgi_app = _build_mcp_asgi_app()
+
+app = FastAPI(
+    title="Todo List App",
+    description="REST API for the Next.js UI, plus an MCP server for Claude connectors.",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Total-Count", "mcp-session-id"],
+)
+
+app.include_router(todos.router)
+
+# Registered directly (not mounted) so the connector URL is exactly `/mcp`.
+app.router.routes.append(
+    Route(
+        settings.mcp_path,
+        endpoint=mcp_asgi_app,
+        methods=["GET", "POST", "DELETE"],
+    )
+)
+
+
+@app.get("/health", tags=["meta"])
+async def health() -> dict[str, object]:
+    """Liveness plus a database round-trip, handy when debugging a tunnel."""
+    database_ok = True
+    try:
+        await db.ping()
+    except Exception:
+        database_ok = False
+
+    return {
+        "status": "ok" if database_ok else "degraded",
+        "database": "up" if database_ok else "down",
+        "mcp_endpoint": settings.mcp_path,
+        "mcp_auth": "bearer" if settings.mcp_api_token else "none",
+        "mode": "serverless" if settings.serverless else "server",
+    }
+
+
+@app.get("/", tags=["meta"])
+async def root() -> dict[str, str]:
+    return {
+        "name": "Todo List App",
+        "docs": "/docs",
+        "rest_api": "/api/todos",
+        "mcp": settings.mcp_path,
+    }
