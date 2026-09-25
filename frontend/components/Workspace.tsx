@@ -1,125 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import StatsBar from "./StatsBar";
-import Markdown from "./Markdown";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
+import MembersPanel from "./MembersPanel";
 import MyTasks from "./MyTasks";
-import ProjectTaskList from "./ProjectTaskList";
+import NewTaskDialog from "./NewTaskDialog";
+import NotificationsPanel from "./NotificationsPanel";
+import ProfilePanel from "./ProfilePanel";
+import ProjectPage from "./ProjectPage";
+import ProjectsIndex, { NewProjectDialog } from "./ProjectsIndex";
+import Sidebar from "./Sidebar";
+import TaskPanel from "./TaskPanel";
+import { buttonStyles, Dialog, useDismiss } from "./ui";
 import { api, ApiError } from "@/lib/api";
+import { APP_NAME } from "@/lib/app";
 import { subscribeToChanges } from "@/lib/live";
 import { useRoute } from "@/lib/route";
 import type { Member, Project, ProjectCreate, TaskStats } from "@/lib/types";
 
-/** "Q4 launch plan" → "QLP": a starting point the person can edit. */
-function suggestKey(name: string): string {
-  const words = name.toUpperCase().match(/[A-Z]+/g) ?? [];
-  const initials = words.length > 1 ? words.map((word) => word[0]).join("") : (words[0] ?? "");
-  return initials.slice(0, 5);
-}
-
-function NewProjectForm({ onCreate }: { onCreate: (payload: ProjectCreate) => Promise<void> }) {
-  const [name, setName] = useState("");
-  const [key, setKey] = useState("");
-  const [keyEdited, setKeyEdited] = useState(false);
-  const [description, setDescription] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (busy || !name.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onCreate({ name: name.trim(), key: key.trim(), description: description.trim() || null });
-      setName("");
-      setKey("");
-      setKeyEdited(false);
-      setDescription("");
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Couldn't create the project.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const field =
-    "rounded-md border border-line bg-surface-muted px-2 py-1.5 text-xs text-ink outline-none focus:border-accent";
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-      <div className="flex flex-wrap gap-2">
-        <input
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            if (!keyEdited) setKey(suggestKey(event.target.value));
-          }}
-          placeholder="New project name"
-          aria-label="Project name"
-          className={`${field} min-w-[12rem] flex-1 text-sm`}
-        />
-        <input
-          value={key}
-          onChange={(event) => {
-            setKey(event.target.value.toUpperCase());
-            setKeyEdited(true);
-          }}
-          placeholder="KEY"
-          aria-label="Project key"
-          title="2–5 letters. Starts every Task identifier in the project, e.g. WEB-42."
-          maxLength={5}
-          className={`${field} w-20 font-mono uppercase`}
-        />
-        <button
-          type="submit"
-          disabled={busy || !name.trim()}
-          className="rounded-lg bg-accent px-4 py-1.5 text-xs font-medium text-white transition disabled:opacity-40"
-        >
-          {busy ? "Creating…" : "Create"}
-        </button>
-      </div>
-      {name && (
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="What is it for? (optional, Markdown)"
-          rows={2}
-          className={`${field} resize-y`}
-        />
-      )}
-      {error && <p className="text-xs text-red-500">{error}</p>}
-    </form>
-  );
-}
+type Overlay = "new-task" | "new-project" | "members" | "profile" | "notifications";
 
 /**
- * The Workspace's pages: My tasks (the home page), the Project list, and
- * whichever Project is open. Every Member sees every Project; where they are
- * lives in the URL hash (see lib/route.ts).
+ * The signed-in app: a sidebar for getting around, the page the URL names (My
+ * tasks, the Project list, or a Project), and the open Task beside it. It
+ * holds what every page shares: the Projects, the active Members, and the
+ * unread Notification count, all kept live.
  */
-export default function Workspace({ me }: { me: Member }) {
+export default function Workspace({
+  me,
+  onMemberChanged,
+  onSignOut,
+}: {
+  me: Member;
+  onMemberChanged: (member: Member) => void;
+  onSignOut: () => void;
+}) {
+  const [route, go] = useRoute();
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [archived, setArchived] = useState<Project[]>([]);
-  const [showArchived, setShowArchived] = useState(false);
   const [stats, setStats] = useState<TaskStats | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [route, go] = useRoute();
-  const open = useCallback((key: string | null) => go(key ? { project: key } : { page: "projects" }), [go]);
+  const popover = useRef<HTMLDivElement>(null);
+  useDismiss(overlay === "notifications", () => setOverlay(null), popover);
 
   const load = useCallback(async () => {
     try {
-      const [nextProjects, nextArchived, nextStats] = await Promise.all([
+      const [active, old, workspaceStats, people, { unread: count }] = await Promise.all([
         api.listProjects(),
         api.listProjects({ archived: true }),
         api.stats(),
+        api.listMembers({ active: true }),
+        api.unreadCount(),
       ]);
-      setProjects(nextProjects);
-      setArchived(nextArchived);
-      setStats(nextStats);
+      setProjects(active);
+      setArchived(old);
+      setStats(workspaceStats);
+      setMembers(people);
+      setUnread(count);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Couldn't load the projects.");
+      setError(caught instanceof ApiError ? caught.message : "Couldn't load the workspace.");
     }
   }, []);
 
@@ -128,12 +72,14 @@ export default function Workspace({ me }: { me: Member }) {
     return subscribeToChanges(() => void load());
   }, [load]);
 
+  // On small screens the sidebar is a drawer: going somewhere closes it.
+  useEffect(() => setSidebarOpen(false), [route.page, route.project, route.task]);
+
   // A link may name a Task by an Identifier alias (it moved, or its Project was
-  // re-keyed since): follow it to where the Task is now. `unresolved` is the
-  // link that named nothing at all.
+  // re-keyed since): follow it to where the Task is now.
   const [unresolved, setUnresolved] = useState<string | null>(null);
   useEffect(() => {
-    if (!route.task || !projects) return;
+    if (route.page !== "project" || !route.task || !projects) return;
     let cancelled = false;
     api
       .getTask(route.task)
@@ -148,115 +94,153 @@ export default function Workspace({ me }: { me: Member }) {
     return () => {
       cancelled = true;
     };
-  }, [route.task, route.project, route.entry, projects, archived, go]);
+  }, [route.page, route.task, route.project, route.entry, projects, archived, go]);
 
   const createProject = async (payload: ProjectCreate) => {
     const project = await api.createProject(payload);
+    setOverlay(null);
     await load();
-    open(project.key);
+    go({ project: project.key });
   };
 
-  if (route.page === "mine") return <MyTasks me={me} />;
+  const closeTask = () =>
+    route.page === "project" && route.project ? go({ project: route.project }) : go({ page: "mine" });
 
-  if (route.project) {
-    const project = [...(projects ?? []), ...archived].find((candidate) => candidate.key === route.project);
-    if (project) {
-      return (
-        <ProjectTaskList
-          key={project.id}
-          project={project}
-          projects={projects ?? []}
-          me={me}
-          focus={route}
-          go={go}
-          onProjectsChanged={load}
-        />
-      );
-    }
-    // Wait for a Task link to be followed before saying the Project is gone.
-    if (projects && (!route.task || unresolved === route.task)) {
-      return (
-        <div className="rounded-xl border border-dashed border-line py-10 text-center text-sm text-ink-soft">
-          {route.task ? `Nothing is called ${route.task}.` : `No project has the key ${route.project}.`}{" "}
-          <button onClick={() => open(null)} className="text-accent hover:underline">
-            See all projects
-          </button>
-        </div>
-      );
-    }
-    return <p className="py-10 text-center text-sm text-ink-soft">{route.task ? `Finding ${route.task}…` : "Loading…"}</p>;
+  const current =
+    route.page === "project" ? [...(projects ?? []), ...archived].find((project) => project.key === route.project) : undefined;
+
+  let page: React.ReactNode;
+  if (route.page === "mine") {
+    page = <MyTasks me={me} openTask={route.task} onNewTask={() => setOverlay("new-task")} />;
+  } else if (route.page === "projects") {
+    page = <ProjectsIndex projects={projects} archived={archived} stats={stats} onNewProject={() => setOverlay("new-project")} />;
+  } else if (current) {
+    page = (
+      <ProjectPage
+        key={current.id}
+        project={current}
+        projects={projects ?? []}
+        me={me}
+        members={members}
+        openTask={route.task}
+        go={go}
+        onProjectsChanged={load}
+        onNewTask={() => setOverlay("new-task")}
+      />
+    );
+  } else if (projects && (!route.task || unresolved === route.task)) {
+    page = (
+      <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-ink-soft">
+        {route.task ? `Nothing is called ${route.task}.` : `No project has the key ${route.project}.`}
+        <button onClick={() => go({ page: "projects" })} className={buttonStyles.secondary}>
+          See all projects
+        </button>
+      </div>
+    );
+  } else {
+    page = <p className="py-20 text-center text-sm text-ink-soft">{route.task ? `Finding ${route.task}…` : "Loading…"}</p>;
   }
 
+  const sidebar = (
+    <Sidebar
+      me={me}
+      projects={projects ?? []}
+      archivedCount={archived.length}
+      route={route}
+      unread={unread}
+      notificationsOpen={overlay === "notifications"}
+      onNewTask={() => setOverlay("new-task")}
+      onNewProject={() => setOverlay("new-project")}
+      onNotifications={() => setOverlay("notifications")}
+      onMembers={() => setOverlay("members")}
+      onProfile={() => setOverlay("profile")}
+      onSignOut={onSignOut}
+    />
+  );
+
   return (
-    <div className="flex flex-col gap-4">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-        <p className="mt-0.5 text-xs text-ink-soft">Everything the workspace is working on.</p>
-      </header>
-
-      <StatsBar stats={stats} />
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/8 px-4 py-2.5 text-xs text-red-500">{error}</div>
+    <div className="flex h-dvh overflow-hidden bg-surface">
+      {/* The sidebar: always there on wide screens, a drawer on small ones. */}
+      <div className="hidden border-r border-line md:block">{sidebar}</div>
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} aria-hidden />
+          <div className="absolute inset-y-0 left-0 shadow-2xl">{sidebar}</div>
+        </div>
       )}
 
-      {!projects ? (
-        <p className="py-10 text-center text-sm text-ink-soft">Loading…</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {projects.map((project) => (
-            <li
-              key={project.id}
-              className="rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-accent/60"
-            >
-              {/* Only the name opens the Project: the description may hold links of its own. */}
-              <button onClick={() => open(project.key)} className="flex w-full items-center gap-3 text-left">
-                <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink-soft">
-                  {project.key}
-                </span>
-                <span className="text-sm text-ink hover:underline">{project.name}</span>
-              </button>
-              {project.description && (
-                <Markdown className="mt-1 line-clamp-2 text-xs text-ink-soft">{project.description}</Markdown>
-              )}
-            </li>
-          ))}
-          {projects.length === 0 && (
-            <li className="rounded-xl border border-dashed border-line py-8 text-center text-sm text-ink-soft">
-              No projects yet. Every Task lives in one, so start by creating a project.
-            </li>
-          )}
-        </ul>
-      )}
-
-      <NewProjectForm onCreate={createProject} />
-
-      {archived.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <button
-            onClick={() => setShowArchived((shown) => !shown)}
-            aria-expanded={showArchived}
-            className="self-start text-xs text-ink-soft hover:text-ink"
-          >
-            {showArchived ? "Hide" : "Show"} {archived.length} archived {archived.length === 1 ? "project" : "projects"}
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden">
+          <button onClick={() => setSidebarOpen(true)} aria-label="Open the menu" className={buttonStyles.ghost}>
+            <Icon name="menu" />
           </button>
-          {showArchived && (
-            <ul className="flex flex-col gap-1.5">
-              {archived.map((project) => (
-                <li key={project.id}>
-                  <button
-                    onClick={() => open(project.key)}
-                    className="flex w-full items-center gap-3 rounded-lg border border-dashed border-line px-4 py-2 text-left text-ink-soft hover:text-ink"
-                  >
-                    <span className="font-mono text-[11px]">{project.key}</span>
-                    <span className="text-sm">{project.name}</span>
-                    <span className="ml-auto text-[10px] uppercase tracking-wide">Archived</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <span className="text-sm font-semibold">{APP_NAME}</span>
+          <button onClick={() => setOverlay("notifications")} aria-label={`Notifications, ${unread} unread`} className={`${buttonStyles.ghost} ml-auto`}>
+            <Icon name="bell" />
+            {unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white">{unread}</span>}
+          </button>
+        </div>
+        {error && <p className="border-b border-red-500/30 bg-red-500/8 px-4 py-2 text-xs text-red-500">{error}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto">{page}</div>
+      </main>
+
+      {route.task && (route.page === "mine" || current) && (
+        <TaskPanel
+          key={route.task}
+          taskRef={route.task}
+          entry={route.entry}
+          me={me}
+          members={members}
+          projects={projects ?? []}
+          onClose={closeTask}
+        />
+      )}
+
+      {overlay === "notifications" && (
+        <div
+          ref={popover}
+          className="fixed inset-x-2 top-14 z-40 max-h-[70vh] overflow-y-auto rounded-xl shadow-2xl md:left-[15.5rem] md:right-auto md:top-16 md:w-[26rem]"
+        >
+          <NotificationsPanel
+            onCountChanged={setUnread}
+            onClose={() => setOverlay(null)}
+            onOpen={({ task, activity }) => {
+              setOverlay(null);
+              go({ project: task.project_key, task: task.identifier, entry: activity.id });
+            }}
+          />
+        </div>
+      )}
+      {overlay === "new-task" && projects && (
+        <NewTaskDialog
+          projects={projects}
+          project={current && !current.archived_at ? current : undefined}
+          members={members}
+          me={me}
+          onClose={() => setOverlay(null)}
+          onCreated={(task) => {
+            setOverlay(null);
+            go(route.page === "mine" ? { page: "mine", task: task.identifier } : { project: task.project_key, task: task.identifier });
+          }}
+        />
+      )}
+      {overlay === "new-project" && <NewProjectDialog onCreate={createProject} onClose={() => setOverlay(null)} />}
+      {overlay === "members" && (
+        <Dialog title="Members" onClose={() => setOverlay(null)} wide>
+          <MembersPanel me={me} />
+        </Dialog>
+      )}
+      {overlay === "profile" && (
+        <Dialog title="Your profile" onClose={() => setOverlay(null)}>
+          <ProfilePanel
+            member={me}
+            onSaved={(updated) => {
+              onMemberChanged(updated);
+              setOverlay(null);
+            }}
+            onClose={() => setOverlay(null)}
+          />
+        </Dialog>
       )}
     </div>
   );

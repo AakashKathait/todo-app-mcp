@@ -13,8 +13,11 @@
   color-scheme: light dark;
 }
 
+/* Dark mode overrides the colour variables themselves, so every utility that
+   uses them follows. (@theme can't sit inside a media query: Tailwind lifts it
+   out, and the dark values would then apply in light mode too.) */
 @media (prefers-color-scheme: dark) {
-  @theme {
+  :root {
     --color-surface: oklch(21% 0.012 260);
     --color-surface-muted: oklch(25% 0.014 260);
     --color-line: oklch(32% 0.016 260);

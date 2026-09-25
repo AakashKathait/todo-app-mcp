@@ -148,6 +148,7 @@ export interface TaskCreate {
   parent?: string;
   title: string;
   description?: string | null;
+  status?: TaskStatus;
   priority?: TaskPriority;
   due_date?: string | null;
   tags?: string[];

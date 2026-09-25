@@ -56,13 +56,8 @@ export default function ProjectSettings({
   const rekeying = key.trim().toUpperCase() !== project.key;
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 text-xs">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">Project settings</h2>
-        <button onClick={onClose} className="text-ink-soft hover:text-ink">
-          Close
-        </button>
-      </div>
+    // Shown inside a Dialog, which gives it its title and close button.
+    <section className="flex flex-col gap-3 text-xs">
 
       <form onSubmit={save} className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">

@@ -42,11 +42,9 @@ export default function ProfilePanel({
     "w-full rounded-md border border-line bg-surface-muted px-2 py-1.5 text-xs text-ink outline-none focus:border-accent";
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Your profile</h2>
-        <span className="text-[11px] text-ink-soft">{member.email}</span>
-      </div>
+    // Shown inside a Dialog, which gives it its title.
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <p className="text-xs text-ink-soft">Signed in as {member.email}</p>
 
       <label className="flex flex-col gap-1">
         <span className="text-[11px] text-ink-soft">Display name</span>

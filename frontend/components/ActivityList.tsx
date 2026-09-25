@@ -219,6 +219,12 @@ export default function ActivityList({
     void load();
   }, [load, version]);
 
+  // A Notification's entry sits below everything else in the panel: bring it into view.
+  const loaded = entries !== null;
+  useEffect(() => {
+    if (loaded && highlight) document.getElementById(`activity-${highlight}`)?.scrollIntoView({ block: "center" });
+  }, [loaded, highlight]);
+
   // A Comment doesn't change the Task itself, so listen for this Task directly.
   useEffect(
     () => subscribeToChanges(({ taskIds }) => taskIds.includes(taskId) && void load()),
@@ -274,6 +280,7 @@ export default function ActivityList({
           {entries.map((entry) => (
             <li
               key={entry.id}
+              id={`activity-${entry.id}`}
               className={`text-[11px] leading-relaxed text-ink-soft ${
                 entry.id === highlight ? "-ml-1.5 rounded bg-accent/10 px-1.5 py-1" : ""
               }`}

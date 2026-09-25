@@ -12,7 +12,7 @@ function messageOf(caught: unknown): string {
  * Admins only: who's in the Workspace, their roles, deactivating people who
  * have left, and Invitations for new people.
  */
-export default function MembersPanel({ me, onClose }: { me: Member; onClose: () => void }) {
+export default function MembersPanel({ me }: { me: Member }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -76,13 +76,8 @@ export default function MembersPanel({ me, onClose }: { me: Member; onClose: () 
     change(() => api.revokeInvitation(invitation.id), `Invitation for ${invitation.email} revoked.`);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Members</h2>
-        <button onClick={onClose} className="text-xs text-ink-soft hover:text-ink">
-          Close
-        </button>
-      </div>
+    // Shown inside a Dialog, which gives it its title and close button.
+    <div className="flex flex-col gap-3">
 
       <form onSubmit={invite} className="flex items-center gap-2">
         <input
