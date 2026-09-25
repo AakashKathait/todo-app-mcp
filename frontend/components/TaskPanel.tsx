@@ -146,7 +146,7 @@ function Description({ task, readOnly, onSaved }: { task: Task; readOnly: boolea
         className="field-sizing-content min-h-32 w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm leading-relaxed text-ink outline-none focus:border-accent"
       />
       {theirs !== null && (
-        <div className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/8 p-3 text-xs text-ink">
+        <div className="flex flex-col gap-2 rounded-lg border border-caution/40 bg-caution/8 p-3 text-xs text-ink">
           <p>
             Someone else changed the description while you were editing, so nothing was saved. Their version is below;
             yours is still in the box. Save again to replace theirs, or take theirs.
@@ -166,7 +166,7 @@ function Description({ task, readOnly, onSaved }: { task: Task; readOnly: boolea
           </button>
         </div>
       )}
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
       <div className="flex items-center gap-2">
         <button onClick={() => void save()} disabled={busy} className={buttonStyles.primary}>
           {busy ? "Saving…" : "Save"}
@@ -400,7 +400,7 @@ export default function TaskPanel({
                     );
                     if (sure) void act(() => api.deleteTask(task.id), onClose);
                   }}
-                  className={`${buttonStyles.ghost} hover:text-red-500`}
+                  className={`${buttonStyles.ghost} hover:text-danger`}
                   title="Delete permanently (admins)"
                 >
                   <Icon name="trash" />
@@ -429,14 +429,14 @@ export default function TaskPanel({
               </p>
             )}
             {notice && (
-              <p className="flex items-start justify-between gap-3 rounded-lg border border-orange-500/40 bg-orange-500/8 px-3 py-2 text-xs text-ink">
+              <p className="flex items-start justify-between gap-3 rounded-lg border border-warning/40 bg-warning/8 px-3 py-2 text-xs text-ink">
                 <span>{notice} The change was made anyway.</span>
                 <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-ink-soft hover:text-ink">
                   ×
                 </button>
               </p>
             )}
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && <p className="text-xs text-danger">{error}</p>}
 
             <Title task={task} readOnly={readOnly} onSave={(title) => void update({ title })} />
           </div>

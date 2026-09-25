@@ -91,13 +91,13 @@ export default function MembersPanel({ me }: { me: Member }) {
         <button
           type="submit"
           disabled={busy || !email.trim()}
-          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition disabled:opacity-40"
+          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition disabled:opacity-40"
         >
           {busy ? "Sending…" : "Invite"}
         </button>
       </form>
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
       {notice && <p className="text-xs text-ink-soft">{notice}</p>}
 
       <ul className="flex flex-col gap-1.5">
@@ -126,7 +126,7 @@ export default function MembersPanel({ me }: { me: Member }) {
                     >
                       {member.role === "admin" ? "Make member" : "Make admin"}
                     </button>
-                    <button onClick={() => deactivate(member)} className="text-ink-soft hover:text-red-500">
+                    <button onClick={() => deactivate(member)} className="text-ink-soft hover:text-danger">
                       Deactivate
                     </button>
                   </>
@@ -146,7 +146,7 @@ export default function MembersPanel({ me }: { me: Member }) {
             {invitations.map((invitation) => (
               <li key={invitation.id} className="flex items-center justify-between text-xs">
                 <span>{invitation.email}</span>
-                <button onClick={() => void revoke(invitation)} className="text-ink-soft hover:text-red-500">
+                <button onClick={() => void revoke(invitation)} className="text-ink-soft hover:text-danger">
                   Revoke
                 </button>
               </li>

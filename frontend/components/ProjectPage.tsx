@@ -334,7 +334,7 @@ export default function ProjectPage({
             className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-ink-soft"
             title={live ? "Changes from anyone, or Claude, appear as they happen" : "Not live: reload to catch up"}
           >
-            <span className={`size-1.5 rounded-full ${error ? "bg-red-500" : live ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden />
+            <span className={`size-1.5 rounded-full ${error ? "bg-danger" : live ? "bg-success" : "bg-caution"}`} aria-hidden />
             {error ? "Offline" : live ? "Live" : "Not live"}
           </span>
         </div>
@@ -345,9 +345,9 @@ export default function ProjectPage({
             {isAdmin(me) ? " Unarchive it from Project settings." : " An admin can unarchive it."}
           </p>
         )}
-        {error && <p className="rounded-lg border border-red-500/30 bg-red-500/8 px-4 py-2 text-xs text-red-500">{error}</p>}
+        {error && <p className="rounded-lg border border-danger/30 bg-danger/8 px-4 py-2 text-xs text-danger">{error}</p>}
         {notice && (
-          <p className="flex items-start justify-between gap-3 rounded-lg border border-orange-500/40 bg-orange-500/8 px-4 py-2 text-xs text-ink">
+          <p className="flex items-start justify-between gap-3 rounded-lg border border-warning/40 bg-warning/8 px-4 py-2 text-xs text-ink">
             <span>{notice} The change was made anyway.</span>
             <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-ink-soft hover:text-ink">
               ×
@@ -355,7 +355,7 @@ export default function ProjectPage({
           </p>
         )}
         {total > tasks.length && (
-          <p className="rounded-lg border border-amber-500/40 bg-amber-500/8 px-4 py-2 text-xs text-ink">
+          <p className="rounded-lg border border-caution/40 bg-caution/8 px-4 py-2 text-xs text-ink">
             Showing the first {TASK_PAGE} of {total} tasks. Narrow the filters or search to see the rest.
           </p>
         )}

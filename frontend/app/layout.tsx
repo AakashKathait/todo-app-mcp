@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { ThemeSync } from "@/components/Theme";
 import { APP_NAME } from "@/lib/app";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,8 +15,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // the tree below it. Extensions such as Dark Reader stamp attributes onto
     // <html> before React hydrates, which would otherwise be reported as a
     // mismatch on every load. Real mismatches inside the app still surface.
+    // It also covers the data-theme the theme script sets before hydration.
     <html lang="en" suppressHydrationWarning>
-      <body className="antialiased">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="antialiased">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

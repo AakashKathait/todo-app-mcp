@@ -10,7 +10,7 @@ export function DueLabel({ due, timezone }: { due: string; timezone: string }) {
   const label =
     days === 0 ? "today" : days === 1 ? "tomorrow" : days === -1 ? "yesterday" : days < 0 ? `${-days}d overdue` : `in ${days}d`;
   return (
-    <span className={`text-[11px] ${days < 0 ? "font-medium text-red-500" : "text-ink-soft"}`} title={due}>
+    <span className={`text-[11px] ${days < 0 ? "font-medium text-danger" : "text-ink-soft"}`} title={due}>
       {label}
     </span>
   );

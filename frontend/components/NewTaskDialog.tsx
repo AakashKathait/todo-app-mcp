@@ -183,7 +183,7 @@ export default function NewTaskDialog({
           />
         </div>
 
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
         <div className="flex items-center justify-end gap-2">
           <span className="mr-auto text-[11px] text-ink-soft">⌘↵ to create</span>
           <button type="button" onClick={onClose} className={buttonStyles.ghost}>

@@ -8,7 +8,7 @@ import type { TaskStats } from "@/lib/types";
 function Figure({ label, value, warn = false }: { label: string; value: number; warn?: boolean }) {
   return (
     <div className="flex min-w-24 flex-col gap-0.5 rounded-lg border border-line bg-surface px-3 py-2">
-      <span className={`text-lg font-semibold tabular-nums ${warn && value > 0 ? "text-red-500" : "text-ink"}`}>{value}</span>
+      <span className={`text-lg font-semibold tabular-nums ${warn && value > 0 ? "text-danger" : "text-ink"}`}>{value}</span>
       <span className="text-[11px] text-ink-soft">{label}</span>
     </div>
   );
@@ -75,7 +75,7 @@ export default function Insights({ stats, startOpen = false }: { stats: TaskStat
             {stats.by_assignee.map(({ member, open: count, overdue }) => (
               <span key={member.id}>
                 {member.display_name} <span className="tabular-nums text-ink-soft">{count}</span>
-                {overdue > 0 && <span className="text-red-500"> · {overdue} overdue</span>}
+                {overdue > 0 && <span className="text-danger"> · {overdue} overdue</span>}
               </span>
             ))}
           </Breakdown>

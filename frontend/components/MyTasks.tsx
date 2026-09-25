@@ -10,7 +10,7 @@ import { navigate } from "@/lib/route";
 import type { Member, MyTasks as MyTasksData, Task, TaskUpdate } from "@/lib/types";
 
 const GROUPS: { key: keyof Omit<MyTasksData, "today">; label: string; tone?: string }[] = [
-  { key: "overdue", label: "Overdue", tone: "text-red-500" },
+  { key: "overdue", label: "Overdue", tone: "text-danger" },
   { key: "due_today", label: "Today" },
   { key: "upcoming", label: "Upcoming" },
   { key: "no_date", label: "No date" },
@@ -81,9 +81,9 @@ export default function MyTasks({ me, openTask, onNewTask }: { me: Member; openT
       </header>
 
       <div className="flex flex-col gap-5 px-4 py-5 sm:px-8">
-        {error && <p className="rounded-lg border border-red-500/30 bg-red-500/8 px-4 py-2 text-xs text-red-500">{error}</p>}
+        {error && <p className="rounded-lg border border-danger/30 bg-danger/8 px-4 py-2 text-xs text-danger">{error}</p>}
         {notice && (
-          <p className="flex items-start justify-between gap-3 rounded-lg border border-orange-500/40 bg-orange-500/8 px-4 py-2 text-xs text-ink">
+          <p className="flex items-start justify-between gap-3 rounded-lg border border-warning/40 bg-warning/8 px-4 py-2 text-xs text-ink">
             <span>{notice} The change was made anyway.</span>
             <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-ink-soft hover:text-ink">
               ×

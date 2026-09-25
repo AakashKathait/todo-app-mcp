@@ -125,7 +125,7 @@ export default function TaskRow({
 
       <span className="ml-auto flex shrink-0 items-center gap-2.5 pl-2">
         {task.blocked && (
-          <span className="rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-300">
+          <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
             Blocked
           </span>
         )}

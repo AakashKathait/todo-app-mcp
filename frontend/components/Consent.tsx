@@ -97,7 +97,7 @@ export default function Consent({ authorizationId }: { authorizationId: string }
   if (state.kind === "refused" || state.kind === "error") {
     return (
       <div className={card}>
-        <p className={state.kind === "error" ? "text-red-500" : "text-ink"}>{state.message}</p>
+        <p className={state.kind === "error" ? "text-danger" : "text-ink"}>{state.message}</p>
         {state.kind === "refused" && authorizationId && (
           <button onClick={() => void decide(false)} disabled={busy} className="mt-4 text-xs text-ink-soft hover:text-ink">
             Go back
@@ -119,7 +119,7 @@ export default function Consent({ authorizationId }: { authorizationId: string }
         <button
           onClick={() => void decide(true)}
           disabled={busy}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition disabled:opacity-40"
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition disabled:opacity-40"
         >
           Allow
         </button>

@@ -170,7 +170,7 @@ export function Dialog({
   const panel = useRef<HTMLDivElement>(null);
   useDismiss(true, onClose, panel, "overlay");
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-[8vh]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim px-4 py-[8vh]">
       <div
         ref={panel}
         role="dialog"
@@ -240,13 +240,13 @@ export function Toggle({ on, onChange, children }: { on: boolean; onChange: (on:
 
 export const buttonStyles = {
   primary:
-    "inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:opacity-90 disabled:opacity-40",
+    "inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent shadow-sm transition hover:opacity-90 disabled:opacity-40",
   secondary:
     "inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink transition hover:bg-surface-muted disabled:opacity-40",
   ghost:
     "inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs text-ink-soft transition hover:bg-surface-muted hover:text-ink disabled:opacity-40",
   danger:
-    "inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/40 px-3 py-1.5 text-xs text-red-500 transition hover:bg-red-500/10 disabled:opacity-40",
+    "inline-flex items-center justify-center gap-1.5 rounded-lg border border-danger/40 px-3 py-1.5 text-xs text-danger transition hover:bg-danger/10 disabled:opacity-40",
 };
 
 export const inputStyles =

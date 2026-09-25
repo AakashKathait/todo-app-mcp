@@ -86,7 +86,7 @@ export default function ProjectSettings({
         <button
           type="submit"
           disabled={busy || !name.trim()}
-          className="self-start rounded-lg bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-40"
+          className="self-start rounded-lg bg-accent px-3 py-1.5 font-medium text-on-accent disabled:opacity-40"
         >
           Save
         </button>
@@ -129,14 +129,14 @@ export default function ProjectSettings({
                 onDeleted();
               })
             }
-            className="rounded-lg border border-red-500/40 px-3 py-1.5 text-red-500 hover:bg-red-500/10 disabled:opacity-40"
+            className="rounded-lg border border-danger/40 px-3 py-1.5 text-danger hover:bg-danger/10 disabled:opacity-40"
           >
             Delete permanently
           </button>
         </div>
       </div>
 
-      {error && <p className="text-red-500">{error}</p>}
+      {error && <p className="text-danger">{error}</p>}
     </section>
   );
 }

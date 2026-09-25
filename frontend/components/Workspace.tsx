@@ -164,7 +164,7 @@ export default function Workspace({
       <div className="hidden border-r border-line md:block">{sidebar}</div>
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} aria-hidden />
+          <div className="absolute inset-0 bg-scrim" onClick={() => setSidebarOpen(false)} aria-hidden />
           <div className="absolute inset-y-0 left-0 shadow-2xl">{sidebar}</div>
         </div>
       )}
@@ -177,10 +177,10 @@ export default function Workspace({
           <span className="text-sm font-semibold">{APP_NAME}</span>
           <button onClick={() => setOverlay("notifications")} aria-label={`Notifications, ${unread} unread`} className={`${buttonStyles.ghost} ml-auto`}>
             <Icon name="bell" />
-            {unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white">{unread}</span>}
+            {unread > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent">{unread}</span>}
           </button>
         </div>
-        {error && <p className="border-b border-red-500/30 bg-red-500/8 px-4 py-2 text-xs text-red-500">{error}</p>}
+        {error && <p className="border-b border-danger/30 bg-danger/8 px-4 py-2 text-xs text-danger">{error}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto">{page}</div>
       </main>
 

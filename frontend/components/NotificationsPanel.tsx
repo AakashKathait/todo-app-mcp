@@ -83,7 +83,7 @@ export default function NotificationsPanel({
         </div>
       </div>
 
-      {error && <p className="text-red-500">{error}</p>}
+      {error && <p className="text-danger">{error}</p>}
       {!notifications && !error && <p className="text-ink-soft">Loading…</p>}
       {notifications?.length === 0 && (
         <p className="text-ink-soft">Nothing yet. You&apos;ll hear here when you&apos;re assigned, or when a task of yours changes.</p>

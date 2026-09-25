@@ -85,7 +85,7 @@ export function NewProjectDialog({
             className={`${inputStyles} resize-y`}
           />
         </label>
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={buttonStyles.ghost}>
             Cancel

@@ -135,7 +135,7 @@ function CommentBody({
           <button
             disabled={busy || !draft.trim()}
             onClick={() => act(() => api.editComment(comment.id, draft.trim()))}
-            className="rounded bg-accent px-2 py-0.5 text-[11px] text-white disabled:opacity-40"
+            className="rounded bg-accent px-2 py-0.5 text-[11px] text-on-accent disabled:opacity-40"
           >
             Save
           </button>
@@ -143,7 +143,7 @@ function CommentBody({
             Cancel
           </button>
         </div>
-        {error && <p className="text-red-500">{error}</p>}
+        {error && <p className="text-danger">{error}</p>}
       </div>
     );
   }
@@ -167,14 +167,14 @@ function CommentBody({
             <button
               disabled={busy}
               onClick={() => act(() => api.deleteComment(comment.id))}
-              className="hover:text-red-500"
+              className="hover:text-danger"
             >
               Delete
             </button>
           </>
         )}
       </div>
-      {error && <p className="text-red-500">{error}</p>}
+      {error && <p className="text-danger">{error}</p>}
     </div>
   );
 }
@@ -265,14 +265,14 @@ export default function ActivityList({
           <button
             type="submit"
             disabled={posting}
-            className="self-start rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40"
+            className="self-start rounded bg-accent px-2.5 py-1 text-[11px] font-medium text-on-accent disabled:opacity-40"
           >
             {posting ? "Posting…" : "Comment"}
           </button>
         )}
       </form>}
 
-      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-danger">{error}</p>}
       {!entries && !error && <p className="text-[11px] text-ink-soft">Loading activity…</p>}
 
       {entries && (

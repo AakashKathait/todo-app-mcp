@@ -64,13 +64,13 @@ export default function ProfilePanel({
         </select>
       </label>
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
 
       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={busy || !displayName.trim()}
-          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition disabled:opacity-40"
+          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition disabled:opacity-40"
         >
           {busy ? "Saving…" : "Save"}
         </button>

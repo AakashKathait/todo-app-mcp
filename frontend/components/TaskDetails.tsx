@@ -181,7 +181,7 @@ function DependencyLines({
     <ul className="flex flex-col">
       {tasks.map((task) => (
         <TaskLine key={task.id} task={task} status={task.status}>
-          {task.blocks_now && <span className="shrink-0 text-[11px] text-orange-600 dark:text-orange-400">open</span>}
+          {task.blocks_now && <span className="shrink-0 text-[11px] text-warning">open</span>}
           {onRemove && !readOnly && (
             <button
               onClick={() => onRemove(task)}
@@ -294,7 +294,7 @@ export default function TaskDetails({
           {task.blockers.length > 0 && (
             <>
               <p className="px-1.5 pt-1 text-[11px] text-ink-soft">
-                Blocked by {task.blocked && <span className="text-orange-600 dark:text-orange-400">· Blocked now</span>}
+                Blocked by {task.blocked && <span className="text-warning">· Blocked now</span>}
               </p>
               <DependencyLines
                 tasks={task.blockers}
@@ -321,7 +321,7 @@ export default function TaskDetails({
         </Section>
       )}
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }

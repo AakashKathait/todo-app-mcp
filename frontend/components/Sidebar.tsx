@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon, type IconName } from "./icons";
+import { ThemePicker } from "./Theme";
 import { APP_NAME } from "@/lib/app";
 import { isAdmin } from "@/lib/membership";
 import { navigate, type Route } from "@/lib/route";
@@ -35,7 +36,7 @@ function NavItem({
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge ? (
-        <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold tabular-nums text-white">{badge}</span>
+        <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold tabular-nums text-on-accent">{badge}</span>
       ) : null}
     </button>
   );
@@ -77,7 +78,7 @@ export default function Sidebar({
   return (
     <nav aria-label="Workspace" className="flex h-full w-60 flex-col gap-4 bg-surface-muted px-3 py-3">
       <div className="flex items-center gap-2 px-1">
-        <span className="grid size-7 place-items-center rounded-lg bg-accent text-xs font-bold text-white" aria-hidden>
+        <span className="grid size-7 place-items-center rounded-lg bg-accent text-xs font-bold text-on-accent" aria-hidden>
           TM
         </span>
         <span className="text-sm font-semibold tracking-tight text-ink">{APP_NAME}</span>
@@ -146,6 +147,9 @@ export default function Sidebar({
           {isAdmin(me) && <span className="text-[10px] uppercase text-accent">Admin</span>}
         </button>
         <NavItem icon={icon("logout")} label="Sign out" onClick={onSignOut} />
+        <div className="px-2 pt-2">
+          <ThemePicker />
+        </div>
       </div>
     </nav>
   );

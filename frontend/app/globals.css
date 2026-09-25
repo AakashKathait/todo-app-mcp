@@ -1,30 +1,88 @@
 @import "tailwindcss";
 
+/* `dark:` follows the chosen theme rather than only the system setting: an
+   explicit data-theme on <html> wins, and without one the system decides. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* Every colour in the app comes from these tokens; components use the
+   utilities they generate (bg-surface, text-danger, …), never palette colours,
+   so a theme only has to redefine the tokens. Each pair a component puts
+   together (text on its background, a mark inside an icon) meets WCAG AA in
+   both themes. */
 @theme {
   --color-surface: oklch(100% 0 0);
   --color-surface-muted: oklch(97.5% 0.004 260);
   --color-line: oklch(92% 0.006 260);
   --color-ink: oklch(24% 0.02 260);
   --color-ink-soft: oklch(52% 0.015 260);
-  --color-accent: oklch(56% 0.16 264);
+  --color-accent: oklch(53% 0.17 264);
+  /* Text and marks drawn on an accent background. */
+  --color-on-accent: oklch(100% 0 0);
+  /* Errors and destructive actions. */
+  --color-danger: oklch(53% 0.2 27);
+  /* Blocked, Urgent, and notices that need a look. */
+  --color-warning: oklch(51% 0.15 48);
+  /* In progress, and softer notices such as an edit conflict. */
+  --color-caution: oklch(60% 0.13 75);
+  /* In review, and a healthy live connection. */
+  --color-success: oklch(55% 0.12 160);
+  /* Dims the page behind a dialog or the slide-in menu. */
+  --color-scrim: oklch(0% 0 0 / 40%);
 }
 
 :root {
   color-scheme: light dark;
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 
-/* Dark mode overrides the colour variables themselves, so every utility that
-   uses them follows. (@theme can't sit inside a media query: Tailwind lifts it
-   out, and the dark values would then apply in light mode too.) */
+/* Dark overrides the colour variables themselves, so every utility that uses
+   them follows. (@theme can't sit inside a media query: Tailwind lifts it out,
+   and the dark values would then apply in light mode too.) The same values
+   appear twice: once for the system preference, unless Light was chosen, and
+   once for an explicit choice of Dark. Keep the two blocks in step. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --color-surface: oklch(21% 0.012 260);
     --color-surface-muted: oklch(25% 0.014 260);
     --color-line: oklch(32% 0.016 260);
     --color-ink: oklch(95% 0.005 260);
     --color-ink-soft: oklch(70% 0.015 260);
     --color-accent: oklch(72% 0.14 264);
+    --color-on-accent: oklch(18% 0.02 264);
+    --color-danger: oklch(74% 0.15 22);
+    --color-warning: oklch(80% 0.13 60);
+    --color-caution: oklch(80% 0.14 80);
+    --color-success: oklch(74% 0.13 160);
+    --color-scrim: oklch(0% 0 0 / 60%);
   }
+}
+:root[data-theme="dark"] {
+  --color-surface: oklch(21% 0.012 260);
+  --color-surface-muted: oklch(25% 0.014 260);
+  --color-line: oklch(32% 0.016 260);
+  --color-ink: oklch(95% 0.005 260);
+  --color-ink-soft: oklch(70% 0.015 260);
+  --color-accent: oklch(72% 0.14 264);
+  --color-on-accent: oklch(18% 0.02 264);
+  --color-danger: oklch(74% 0.15 22);
+  --color-warning: oklch(80% 0.13 60);
+  --color-caution: oklch(80% 0.14 80);
+  --color-success: oklch(74% 0.13 160);
+  --color-scrim: oklch(0% 0 0 / 60%);
 }
 
 body {

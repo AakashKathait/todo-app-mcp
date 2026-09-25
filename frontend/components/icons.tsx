@@ -9,8 +9,8 @@ import type { TaskPriority, TaskStatus } from "@/lib/types";
 const STATUS_COLOR: Record<TaskStatus, string> = {
   backlog: "text-ink-soft",
   todo: "text-ink-soft",
-  in_progress: "text-amber-500",
-  in_review: "text-emerald-500",
+  in_progress: "text-caution",
+  in_review: "text-success",
   done: "text-accent",
   cancelled: "text-ink-soft",
 };
@@ -32,9 +32,9 @@ export function StatusIcon({ status, className = "" }: { status: TaskStatus; cla
         <>
           <circle cx="7" cy="7" r="6.25" fill="currentColor" />
           {status === "done" ? (
-            <path d="M4.3 7.2 6.2 9l3.5-3.9" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4.3 7.2 6.2 9l3.5-3.9" fill="none" className="stroke-surface" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           ) : (
-            <path d="m5 5 4 4M9 5 5 9" stroke="white" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="m5 5 4 4M9 5 5 9" className="stroke-surface" strokeWidth="1.4" strokeLinecap="round" />
           )}
         </>
       ) : (
@@ -70,10 +70,10 @@ export function PriorityIcon({ priority, className = "" }: { priority: TaskPrior
   const label = PRIORITY_LABELS[priority];
   if (priority === "urgent") {
     return (
-      <svg viewBox="0 0 14 14" className={`size-3.5 shrink-0 text-orange-500 ${className}`} role="img" aria-label={label}>
+      <svg viewBox="0 0 14 14" className={`size-3.5 shrink-0 text-warning ${className}`} role="img" aria-label={label}>
         <rect x="1" y="1" width="12" height="12" rx="3" fill="currentColor" />
-        <path d="M7 3.8v4" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
-        <circle cx="7" cy="10.1" r="0.95" fill="white" />
+        <path d="M7 3.8v4" className="stroke-surface" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="7" cy="10.1" r="0.95" className="fill-surface" />
       </svg>
     );
   }

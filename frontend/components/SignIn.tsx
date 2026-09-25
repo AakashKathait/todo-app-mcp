@@ -108,13 +108,13 @@ export default function SignIn() {
           className={field}
         />
 
-        {error && <p className="text-xs text-red-500">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
         {notice && <p className="text-xs text-ink-soft">{notice}</p>}
 
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition disabled:opacity-40"
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition disabled:opacity-40"
         >
           {busy ? "One moment…" : mode === "sign-in" ? "Sign in" : "Sign up"}
         </button>

@@ -65,7 +65,7 @@ export default function App() {
   if (state.kind === "refused" || state.kind === "error") {
     return (
       <div className="mx-auto mt-16 max-w-sm rounded-xl border border-line bg-surface p-6 text-sm">
-        <p className={state.kind === "error" ? "text-red-500" : "text-ink"}>{state.message}</p>
+        <p className={state.kind === "error" ? "text-danger" : "text-ink"}>{state.message}</p>
         <button onClick={signOut} className="mt-4 text-xs text-ink-soft hover:text-ink">
           Sign out
         </button>
