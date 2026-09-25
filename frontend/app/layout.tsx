@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { APP_NAME } from "@/lib/app";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Todo List — MCP POC",
-  description: "A todo list you can drive from the web or from Claude, over MCP.",
+  title: APP_NAME,
+  description: "A small team's shared task manager, used from the web or from Claude.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

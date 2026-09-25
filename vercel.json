@@ -10,11 +10,47 @@
     }
   },
   "rewrites": [
-    { "source": "/mcp", "destination": { "service": "api" } },
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/health", "destination": { "service": "api" } },
-    { "source": "/docs", "destination": { "service": "api" } },
-    { "source": "/openapi.json", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/mcp",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/openapi.json",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

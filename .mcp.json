@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "todo-list-app": {
+    "task-manager": {
       "type": "http",
       "url": "http://localhost:8000/mcp"
     }

@@ -9,7 +9,7 @@
 [project]
 name = "todo-list-backend"
 version = "0.1.0"
-description = "REST API and MCP server for the todo list app."
+description = "REST API and MCP server for Task Manager."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -19,11 +19,18 @@ dependencies = [
     "pydantic-settings>=2.3",
     "python-dotenv>=1.0",
     "mcp>=2.1",
+    "pyjwt[crypto]>=2.9",
+    # Realtime Broadcast calls. Already pulled in by mcp; named here because we use it directly.
+    "httpx2>=2.13",
+    # Timezone data for hosts without a system copy (e.g. serverless images).
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
 # Only needed to serve the app locally; Vercel runs the ASGI app itself.
 dev = ["uvicorn[standard]>=0.30"]
+# Run through scripts/test.sh, which only ever points them at a *_test database.
+test = ["pytest>=8.3", "pytest-asyncio>=0.24"]
 
 [tool.uv]
 # This is an application, not a library — don't try to build and install it.
@@ -31,3 +38,11 @@ package = false
 
 [tool.vercel]
 entrypoint = "app.main:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+# One event loop for the whole run: the SQLAlchemy pool is bound to the loop
+# that opened its connections.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"

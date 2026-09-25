@@ -7,26 +7,35 @@ the app and the connector together.
 from __future__ import annotations
 
 import logging
-import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.engine import make_url
 from starlette.responses import JSONResponse
 from starlette.routing import Route
-from starlette.types import Receive, Scope, Send
 
-from app import db
+from app import db, service
+from app.auth import METADATA_PATH, McpAuthGate, protected_resource_metadata
 from app.config import get_settings
+from app.context import runtime
 from app.mcp_server import mcp
-from app.routers import todos
+from app.mail import SupabaseMailer
+from app.realtime import BroadcastPublisher
+from app.routers import comments, invitations, me, members, notifications, projects, tasks
 
-logger = logging.getLogger("todo-app")
+logger = logging.getLogger("task-manager")
 settings = get_settings()
+
+# Set at import rather than in the lifespan, which some serverless hosts skip.
+if settings.supabase_secret_key:
+    runtime.publisher = BroadcastPublisher(settings.supabase_url, settings.supabase_secret_key)
+    runtime.mailer = SupabaseMailer(settings.supabase_url, settings.supabase_secret_key)
+else:
+    logger.warning("SUPABASE_SECRET_KEY is not set — no live updates, and invitations won't be emailed")
 
 
 # ---------------------------------------------------------------------------
@@ -53,39 +62,6 @@ def _transport_security() -> TransportSecuritySettings:
     )
 
 
-class BearerTokenGate:
-    """Requires `Authorization: Bearer <MCP_API_TOKEN>` when a token is configured.
-
-    Claude's custom-connector UI sends this header when you paste the token in.
-    With MCP_API_TOKEN unset the endpoint is open — acceptable for a local POC,
-    never for a public URL.
-    """
-
-    def __init__(self, app: StreamableHTTPASGIApp, token: str) -> None:
-        self.app = app
-        self.token = token
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if not self.token:
-            await self.app(scope, receive, send)
-            return
-
-        headers = dict(scope.get("headers") or [])
-        provided = headers.get(b"authorization", b"").decode()
-        expected = f"Bearer {self.token}"
-
-        if not secrets.compare_digest(provided, expected):
-            response = JSONResponse(
-                {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
-                status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-            await response(scope, receive, send)
-            return
-
-        await self.app(scope, receive, send)
-
-
 def _build_mcp_asgi_app():
     """Create the Streamable HTTP ASGI app for the MCP server.
 
@@ -104,7 +80,7 @@ def _build_mcp_asgi_app():
         transport_security=_transport_security(),
         host="0.0.0.0",
     )
-    return BearerTokenGate(StreamableHTTPASGIApp(mcp.session_manager), settings.mcp_api_token)
+    return McpAuthGate(StreamableHTTPASGIApp(mcp.session_manager))
 
 
 # ---------------------------------------------------------------------------
@@ -154,7 +130,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         cause = exc.__cause__ or exc
         reason = str(cause).strip().splitlines()[0] if str(cause).strip() else type(cause).__name__
         logger.error("database unreachable: %s", reason)
-        logger.error("check DATABASE_URL in backend/.env — the API will start, but todo endpoints will fail")
+        logger.error("check DATABASE_URL in backend/.env — the API will start, but task endpoints will fail")
         logger.debug("database connection failed", exc_info=True)
 
     # The MCP session manager owns the per-session task group; mounting the ASGI
@@ -172,7 +148,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 mcp_asgi_app = _build_mcp_asgi_app()
 
 app = FastAPI(
-    title="Todo List App",
+    title="Task Manager",
     description="REST API for the Next.js UI, plus an MCP server for Claude connectors.",
     version="0.1.0",
     lifespan=lifespan,
@@ -187,7 +163,28 @@ app.add_middleware(
     expose_headers=["X-Total-Count", "mcp-session-id"],
 )
 
-app.include_router(todos.router)
+# The service's three kinds of refusal, mapped once for every route.
+_REFUSALS = {service.NotFound: 404, service.NotPermitted: 403, service.RuleViolated: 409}
+
+
+def _refusal_status(exc: Exception) -> int:
+    return next(code for kind, code in _REFUSALS.items() if isinstance(exc, kind))
+
+
+async def _refused(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=_refusal_status(exc))
+
+
+for _kind in _REFUSALS:
+    app.add_exception_handler(_kind, _refused)
+
+app.include_router(me.router)
+app.include_router(invitations.router)
+app.include_router(members.router)
+app.include_router(projects.router)
+app.include_router(tasks.router)
+app.include_router(comments.router)
+app.include_router(notifications.router)
 
 # Registered directly (not mounted) so the connector URL is exactly `/mcp`.
 app.router.routes.append(
@@ -197,6 +194,11 @@ app.router.routes.append(
         methods=["GET", "POST", "DELETE"],
     )
 )
+
+# Where an MCP client learns to sign in through Supabase Auth (RFC 9728). The
+# path-suffixed form is the spec's; the bare one is for clients that skip it.
+for path in (f"{METADATA_PATH}{settings.mcp_path}", METADATA_PATH):
+    app.router.routes.append(Route(path, endpoint=protected_resource_metadata, methods=["GET"]))
 
 
 @app.get("/health", tags=["meta"])
@@ -222,7 +224,7 @@ async def health() -> dict[str, object]:
         "database": "up" if database_ok else "down",
         "database_target": _database_target(),
         "mcp_endpoint": settings.mcp_path,
-        "mcp_auth": "bearer" if settings.mcp_api_token else "none",
+        "mcp_auth": "oauth",
         "mode": "serverless" if settings.serverless else "server",
     }
     if reason:
@@ -233,8 +235,8 @@ async def health() -> dict[str, object]:
 @app.get("/", tags=["meta"])
 async def root() -> dict[str, str]:
     return {
-        "name": "Todo List App",
+        "name": "Task Manager",
         "docs": "/docs",
-        "rest_api": "/api/todos",
+        "rest_api": "/api/tasks",
         "mcp": settings.mcp_path,
     }

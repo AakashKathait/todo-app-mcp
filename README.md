@@ -1,15 +1,22 @@
-# Todo List App — MCP proof of concept
+# Task Manager
 
-A todo list with two front doors onto the same data: a Next.js web UI, and an
-MCP server that Claude connects to as a custom connector. Ask Claude to add,
-re-prioritise or complete a todo in chat and watch the row light up in the
-browser a second later.
+A shared task manager for a small team, with two front doors onto the same
+work: a Next.js web app, and an MCP server that Claude connects to as each
+Member. Projects, Task identifiers like `WEB-42`, Subtasks, Checklists,
+Dependencies, Assignees, Comments with Mentions, Notifications, a Kanban view
+and My tasks — all usable from the browser or by asking Claude. Every change
+records who made it and whether it came through Claude, and every open browser
+updates within a second.
+
+The words used here (Member, Project, Task identifier, Blocked, Archived…) are
+defined in [`CONTEXT.md`](CONTEXT.md); the larger decisions are in
+[`docs/adr/`](docs/adr).
 
 ```
                  ┌─────────────────┐
-                 │  Next.js (3000) │  browser UI, polls every 3s
+                 │  Next.js (3000) │  browser UI, live updates
                  └────────┬────────┘
-                          │ REST  /api/todos
+                          │ REST  /api/tasks
                           ▼
      ┌────────────────────────────────────────┐
      │        FastAPI  (8000)                 │
@@ -32,17 +39,17 @@ browser a second later.
 ```
 
 The MCP tools and the REST endpoints are both thin wrappers over
-[`backend/app/service.py`](backend/app/service.py). There is no second
-implementation to keep in sync, which is the main thing this POC is trying to
-demonstrate.
+[`backend/app/service.py`](backend/app/service.py). Every rule lives there
+once, so the web app and Claude can never disagree about what's allowed.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `db/schema.sql` | Tables, enums, indexes, the `updated_at` trigger, seed rows |
-| `backend/app/service.py` | All todo logic — the shared core |
-| `backend/app/routers/todos.py` | REST API for the web UI |
+| `supabase/migrations/` | Schema as plain SQL migrations, applied by the Supabase CLI |
+| `supabase/seed.sql` | Demo rows, loaded by `supabase db reset` |
+| `backend/app/service.py` | All the rules — the shared core |
+| `backend/app/routers/` | REST API for the web app |
 | `backend/app/mcp_server.py` | MCP tools, resources and a prompt |
 | `backend/app/main.py` | FastAPI app; mounts the MCP endpoint at `/mcp` |
 | `frontend/` | Next.js 16 App Router UI |
@@ -50,44 +57,50 @@ demonstrate.
 
 ---
 
-## 1. Database (Supabase)
+## 1. Database (Supabase CLI)
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. **SQL Editor → New query**, paste all of [`db/schema.sql`](db/schema.sql), run it.
-   You should get one table, five seed rows, and a trigger.
-3. **Connect → ORMs** (or Project Settings → Database) and copy the connection
-   string. Use the **pooler** host, not the direct one.
+You need [Docker](https://www.docker.com/) running, plus the
+[Supabase CLI](https://supabase.com/docs/guides/local-development) and
+[uv](https://docs.astral.sh/uv/):
 
-Then change the scheme from `postgresql://` to `postgresql+psycopg://`:
-
-```
-postgresql+psycopg://postgres.abcdefgh:YOUR-PASSWORD@aws-0-us-east-1.pooler.supabase.com:6543/postgres
+```bash
+brew install supabase/tap/supabase uv
 ```
 
-Port `6543` is the transaction pooler. The backend detects that port and turns
-off psycopg's prepared statements, which the pooler cannot support.
+From the repo root:
 
-> Prefer to work offline? `docker compose up -d`, load the schema with
-> `docker compose exec -T db psql -U postgres postgres < db/schema.sql`, and
-> point `DATABASE_URL` at `localhost:5432`.
+```bash
+supabase start        # Postgres, Auth and Realtime in Docker; applies migrations and seed
+```
 
-RLS is enabled on `todos` with no policies, so the anon key can't read the
-table. Everything goes through the backend — which means everything Claude does
-goes through the same validation the web UI does.
+The database is at `postgresql://postgres:postgres@127.0.0.1:54322/postgres`,
+which is already the default in `backend/.env.example`. Studio is at
+<http://127.0.0.1:54323>.
+
+The schema lives in [`supabase/migrations/`](supabase/migrations) as plain SQL,
+and the SQLAlchemy models mirror it — they never generate it (see
+[ADR 0003](docs/adr/0003-supabase-cli-migrations-not-alembic.md)). To change
+the schema, add a migration with `supabase migration new <name>`, write the
+SQL, and apply it with `supabase migration up`. `supabase db reset` rebuilds
+the local database from scratch: every migration, then the seed.
+
+RLS is enabled on every table with no policies, so the public keys can't read
+them. Everything goes through the backend — which means everything Claude does
+goes through the same rules the web app does.
 
 ## 2. Backend
 
 ```bash
 cd backend
-cp .env.example .env          # paste your DATABASE_URL into it
-./run.sh                      # creates the venv, installs deps, starts uvicorn
+cp .env.example .env          # already points at the local stack
+./run.sh                      # syncs the venv with uv, starts uvicorn
 ```
 
 Check it:
 
 ```bash
 curl localhost:8000/health
-# {"status":"ok","database":"up","mcp_endpoint":"/mcp","mcp_auth":"none"}
+# {"status":"ok","database":"up","mcp_endpoint":"/mcp","mcp_auth":"oauth"}
 ```
 
 Interactive API docs are at <http://localhost:8000/docs>.
@@ -101,60 +114,181 @@ cp .env.local.example .env.local
 npm run dev
 ```
 
-<http://localhost:3000>. The board polls every 3 seconds; anything that changed
-since the last poll flashes, so writes coming from Claude are visible as they
-land.
+<http://localhost:3000>. Sign-in is Supabase Auth (email and password). The
+first person to sign up sets up the workspace and becomes its **Admin**.
+Everyone after that needs an **Invitation**: an Admin sends one from
+**Members**, Supabase emails a sign-in link, and following it makes the
+invitee a Member. Invitees have no password, so they sign in later with
+**Email me a sign-in link**. Locally, sign-up needs no email confirmation and
+all mail lands in Mailpit at <http://127.0.0.1:54324>. In production, keep
+email confirmation on: it's what stops someone signing up with an invited
+address they don't own.
+
+Admins also use **Members** to make others admins, and to deactivate people
+who have left: a Deactivated Member can't sign in, on the web or through
+Claude, but their name stays on their Activity. The last active Admin can't be
+demoted or deactivated.
+
+Work lives in **Projects**. Anyone can create one, with a name, a Markdown
+description and a **Project key** of 2–5 letters (`WEB`). Every Task belongs to
+exactly one Project and gets a permanent **Task identifier** from it —
+`WEB-1`, `WEB-2`, … — which works anywhere a Task is expected: in URLs, in
+search (searching `WEB-42` puts WEB-42 first), and in everything Claude does.
+The seed has one Project, `START`, to try things on.
+
+A Task's **Status** is Backlog, Todo, In progress, In review, Done or
+Cancelled, and any Status can change to any other. Done and Cancelled are
+*Closed*; Cancelled is kept apart from Done and never counts as completed.
+**Priority** is None, Low, Medium, High or Urgent; new Tasks start at None,
+meaning nobody has triaged them yet. Lists always come back in the same order,
+on the web and for Claude: Status (In review first, Cancelled last), then
+Priority, then soonest due date, then newest.
+
+The **Description** is Markdown, rendered safely (raw HTML is dropped). Two
+people can't lose each other's Description work: an edit says which version of
+the Description it started from, and if someone else saved a newer one in the
+meantime the edit is refused. The web editor then shows their version beside
+your unsaved text so you can choose; Claude is told to read the Task again.
+Edits to other fields apply field by field, last write wins.
+
+A Task can have any number of **Assignees**, or none; filter the list to
+anyone's work, or your own. Deactivating someone removes them from every Open
+Task (Closed ones keep them, as a record of who did the work).
+
+Every Task keeps its **Activity** (open it from the Task): who created
+or changed what, with before and after, and whether it came from the web or
+through Claude. Quick successive edits to one field by the same person
+through the same front door fold into one entry; Status and Assignee changes
+always stand alone. **Comments** live in the Activity too, in Markdown. Only a
+Comment's author can edit it (it's then marked edited) or delete it (its text
+goes; a "Comment deleted" entry stays). Claude sees the same Activity in
+`get_task`, and a Comment Claude posts for you is marked as coming from Claude.
+
+A Task can **move** to another Project (Edit → Project). It takes the next
+number there — WEB-42 might become MOB-17 — and its old identifier becomes an
+**Identifier alias** that still works everywhere: in links, in search, and for
+Claude. Admins can rename a Project or change its key under **Project
+settings**; every Task keeps its number under the new key (WEB-42 becomes
+SITE-42) and keeps its old identifier as an alias. Moves and key changes show in Activity.
+
+Nothing needs deleting: **Archive** a Task (anyone) or a Project (Admins) and
+it leaves the normal lists, search and stats, with its Activity kept. The
+**Archived** filter shows archived Tasks, and archived Projects are listed
+under the Project list. An archived Project's Tasks are read-only. Admins can
+also delete a Task or a Project permanently from the web app, with everything
+attached. Numbers are never handed out again, even if a deleted Project's key
+is later given to a new one: it carries on numbering where the old one stopped.
+Hard delete, re-keying and archiving Projects happen only in the web app; Claude
+is refused them even when acting for an Admin.
+
+After sign-in you land on **My tasks**: everything Open that you're an
+Assignee of, from every Project, grouped into Overdue, Today, Upcoming and No
+date by your own timezone. It updates live. **Projects** is one click away, and
+each Project shows its own **stats** (the Project list shows the Workspace's):
+Open, Blocked, due today, overdue, done in the last seven days, counts by
+Status and Priority, each Assignee's load, and the top Tags. Archived work is left out, and
+Cancelled never counts as done.
+
+Open a Task's **Details** to work inside it:
+
+- **Subtasks** — one level of Tasks under a Task, in the same Project, each
+  with its own Status, Assignees and due date. A parent can't be Done while a
+  Subtask is Open (the refusal lists them); cancelling, moving or archiving a
+  parent does the same to its Subtasks.
+- **Checklist** — small tick-box items in your own order. **Promote** turns an
+  item that grew into real work into a Subtask.
+- **Dependencies** — one Task blocked by another, across Projects too. A Task is
+  **Blocked** while any blocker is Open; a Dependency that would make a loop is
+  refused.
+  Starting a Blocked Task still works, with a warning naming its blockers.
+
+Each Project has a **list** and a **Kanban** view. Kanban has one column per
+Status; drag a card to change its Status (or use the card's Status menu), and
+the same filters apply to both views.
+
+**Notifications** tell you when you're made an Assignee, when you're
+**Mentioned** in a Comment (type `@` and pick someone), when a Task you're
+assigned to gets a Comment or changes Status, and when one of its blockers is
+Closed or archived so you can start — never about your own
+changes, including ones Claude made for you. The count in the header updates
+live; each Notification opens its Task with the Activity entry that caused it
+picked out.
+
+Each Member sets their own timezone under **Profile**; it decides what counts
+as today and overdue for them.
+
+The web app updates live: after every write, the backend broadcasts the ids
+of the changed Tasks and Projects over Supabase Realtime and open browsers refetch
+([ADR 0002](docs/adr/0002-realtime-via-broadcast-from-service-layer.md)).
+Anything changed elsewhere — by another Member or by Claude — flashes as it lands.
+Set `SUPABASE_SECRET_KEY` in `backend/.env` (`SECRET_KEY` from
+`supabase status`) or the backend has no way to broadcast.
 
 ## 4. Connect Claude
 
-### Claude Code (easiest, local, no tunnel)
+Claude connects **as a Member**. `/mcp` is an OAuth resource server; Supabase
+Auth is the authorization server
+([ADR 0001](docs/adr/0001-supabase-auth-with-oauth-for-mcp.md)). A request
+without a token gets a `401` pointing at
+`/.well-known/oauth-protected-resource/mcp`, which names Supabase Auth. Claude
+registers itself there, sends you to the web app's `/oauth/consent` page to
+sign in and approve, and from then on every tool call acts as you — recorded
+as your change, made through Claude.
 
-[`.mcp.json`](.mcp.json) in the repo root already points at
-`http://localhost:8000/mcp`. Start Claude Code in this directory, approve the
-project MCP server when prompted, and `/mcp` will list `todo-list-app`.
+### Claude Code (local, no tunnel)
+
+[`.mcp.json`](.mcp.json) points at `http://localhost:8000/mcp`. Start Claude
+Code in this directory, approve the project MCP server, then run `/mcp` and
+choose **Authenticate**: a browser opens on the consent page. Sign in as a
+Member and click **Allow**.
 
 ### claude.ai / Claude Desktop custom connector
 
-Custom connectors need a public **HTTPS** URL, so put a tunnel in front of the
-backend:
+Claude's servers, not your laptop, fetch the tokens, so both the app and its
+authorization server must be reachable from the internet: use hosted Supabase
+and a deployed app (see [Deploying](#deploying)). A tunnel to the backend alone
+isn't enough, because the local Supabase Auth stays unreachable.
 
-```bash
-cloudflared tunnel --url http://localhost:8000
-# or: ngrok http 8000
-```
+Then **Settings → Connectors → Add custom connector** with the app's `/mcp`
+URL. Claude discovers the rest, and sends you through the consent page the
+first time.
 
-Then in Claude: **Settings → Connectors → Add custom connector**, and paste the
-tunnel URL with `/mcp` on the end:
-
-```
-https://your-tunnel-subdomain.trycloudflare.com/mcp
-```
-
-Claude will connect, run the MCP handshake, and show eight tools.
-
-**About `MCP_API_TOKEN`.** The backend supports a bearer token on `/mcp`
-([`BearerTokenGate`](backend/app/main.py)), and Claude Code can send one via a
-`headers` entry in `.mcp.json`. The claude.ai custom-connector form, however,
-only offers OAuth client credentials — there's no arbitrary-header field — so
-for a web-Claude demo leave `MCP_API_TOKEN` blank and treat the tunnel as
-short-lived and disposable. Anything longer than a demo wants real OAuth, which
-the MCP SDK supports via `MCPServer(auth=...)`.
-
-Set `MCP_ALLOWED_HOSTS` to your tunnel hostname once it stops changing; it turns
-on the DNS-rebinding Host check, which is off by default so that a fresh tunnel
-URL doesn't look like a broken connector.
+Set `MCP_ALLOWED_HOSTS` to the app's hostname once it's stable; it turns on the
+DNS-rebinding Host check, which is off by default.
 
 ## 5. Try it
 
 With the UI open in one window and Claude in another:
 
-- *"What's on my todo list?"*
-- *"Add a high-priority todo to rehearse the demo, due Friday, tagged demo."*
-- *"What's overdue?"*
-- *"Mark the connector one as done."*
+- *"What's in the START project?"*
+- *"Set up a project for the Q4 launch."*
+- *"Add a high-priority task to rehearse the demo, due Friday, tagged demo."*
+  (Claude asks which Project if it isn't clear.)
+- *"Assign START-2 to me and mark START-1 done."*
+- *"Comment on START-4 with a summary of what's overdue."*
+- *"Move START-3 to the Q4 launch project."* — then *"what's START-3?"* still finds it.
+- *"Archive everything in the backlog tagged admin."*
 - *"Use the plan my day prompt."*
 
-Each write should flash in the browser within about three seconds.
+Each write should flash in the browser within a second or so.
+
+## 6. Tests
+
+```bash
+backend/scripts/test.sh                          # everything
+backend/scripts/test.sh tests/test_tasks.py      # one file; any test-runner args work
+```
+
+Tests run against a separate `tasks_test` database on the local stack, never
+the one the app uses. The script creates it on first run and applies pending
+migrations every run. Every test starts from empty tables, so the script and
+the test setup both refuse to run unless the database's name ends in `_test`.
+Point `TEST_DATABASE_URL` elsewhere only at another disposable `*_test`
+database.
+
+Almost all tests drive the service layer directly, with a fixed clock and a
+recording publisher passed in through the service context. A thin set in
+`tests/test_mcp_tools.py` calls the MCP tools in-process, the way Claude does.
 
 ---
 
@@ -163,7 +297,7 @@ Each write should flash in the browser within about three seconds.
 Both halves ship as one Vercel project using [Services](https://vercel.com/docs/services):
 a Next.js service and a FastAPI service behind a single domain, wired up in
 [`vercel.json`](vercel.json). One domain means the connector URL is just
-`https://<your-app>.vercel.app/mcp`, and the browser calls `/api/todos`
+`https://<your-app>.vercel.app/mcp`, and the browser calls `/api/tasks`
 same-origin with no CORS involved.
 
 ```
@@ -174,17 +308,34 @@ https://your-app.vercel.app
    └── /*            ─┴─ service "web"  → frontend/ (Next.js)
 ```
 
-### 1. Move the database to Supabase
+### 1. Put the schema on hosted Supabase
 
-Vercel can't reach the Docker Postgres on your laptop. Run
-[`db/schema.sql`](db/schema.sql) in the Supabase SQL Editor, then take the
-connection string from **Connect → ORMs** — the pooler host on port 6543 — and
-change `postgresql://` to `postgresql+psycopg://`.
+Vercel can't reach the local stack on your laptop. Create a project at
+[supabase.com](https://supabase.com), then from the repo root:
+
+```bash
+supabase link --project-ref <your-project-ref>
+supabase db push      # applies supabase/migrations/ — not the seed
+```
+
+Take the connection string from **Connect → ORMs** — the pooler host on port
+6543 — and change `postgresql://` to `postgresql+psycopg://`:
+
+```
+postgresql+psycopg://postgres.abcdefgh:YOUR-PASSWORD@aws-0-us-east-1.pooler.supabase.com:6543/postgres
+```
+
+Port `6543` is the transaction pooler. The backend detects that port and turns
+off psycopg's prepared statements, which the pooler cannot support.
 
 ### 2. Deploy
 
 Push to GitHub, import the repo in Vercel, and set the environment variables
-from [`backend/.env.production.example`](backend/.env.production.example).
+from [`backend/.env.production.example`](backend/.env.production.example), plus
+the frontend's `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. They are baked in at build time, so
+redeploy after changing them. In Supabase, set **Authentication → URL
+Configuration → Site URL** to the deployed app's URL.
 
 **`SERVERLESS=true` is required.** It changes two things that otherwise break:
 
@@ -206,7 +357,15 @@ sits in front of every request, so Claude gets an auth wall instead of the MCP
 handshake and the connector fails with no useful error. **Settings → Deployment
 Protection**, disable it for production, or use a protection-bypass token.
 
-### 4. Add the connector
+### 4. Turn on Supabase's OAuth server
+
+In the Supabase dashboard, **Authentication → OAuth Server**: enable it, allow
+dynamic client registration, and set the authorization path to
+`/oauth/consent` (these match `supabase/config.toml` for the local stack).
+Set **Authentication → URL Configuration → Site URL** to the deployed app, so
+the consent redirect lands on it.
+
+### 5. Add the connector
 
 **Settings → Connectors → Add custom connector**, then:
 
@@ -214,30 +373,17 @@ Protection**, disable it for production, or use a protection-bypass token.
 https://your-app.vercel.app/mcp
 ```
 
-Confirm the endpoint first — this should list eight tools:
+Check the endpoint first — without a token it should refuse you and say where
+to sign in:
 
 ```bash
-curl -sX POST https://your-app.vercel.app/mcp \
-  -H 'content-type: application/json' \
-  -H 'accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+curl -si -X POST https://your-app.vercel.app/mcp | grep -i www-authenticate
+# www-authenticate: Bearer resource_metadata="https://your-app.vercel.app/.well-known/oauth-protected-resource/mcp"
+curl -s https://your-app.vercel.app/.well-known/oauth-protected-resource/mcp
 ```
 
-### A word on auth
-
-With `MCP_API_TOKEN` blank the endpoint is open: anyone with the URL can read
-and write the todo list. That is a deliberate POC trade-off, because claude.ai's
-connector form takes a URL and optional OAuth credentials — there is no field
-for a bearer token. Options, in order of seriousness:
-
-1. **Demo only, then delete.** Fine for showing the pattern to a team.
-2. **Bearer token.** Set `MCP_API_TOKEN` and connect from Claude Code, which can
-   send an `Authorization` header via `.mcp.json`.
-3. **OAuth.** What a real deployment needs. The MCP SDK supports it through
-   `MCPServer(auth=...)`, and it is the only option that ties a connector to a
-   *user* — which is what you'd need before RLS could scope rows per person.
-
-Don't put anything real in the todo list until option 3 is done.
+Every tool call then runs as the Member who approved the connector. Someone
+who can sign in but isn't a Member gets a readable refusal on each call.
 
 ### If you'd rather not use Vercel for the backend
 
@@ -245,7 +391,7 @@ The backend is an ordinary ASGI app, so any container host — Render, Railway,
 Fly.io — runs it unchanged with `SERVERLESS` left off, which keeps the normal
 connection pool and the stateful transport. Point the frontend at it with
 `NEXT_PUBLIC_API_URL` and add that origin to `CORS_ORIGINS`. Worth it if you
-later want SSE notifications or long-running work; unnecessary for this POC.
+later want SSE notifications or long-running work; unnecessary so far.
 
 ---
 
@@ -255,33 +401,48 @@ later want SSE notifications or long-running work; unnecessary for this POC.
 
 | Tool | Purpose |
 | --- | --- |
-| `list_todos` | Filter by status, priority, tag, due date; ranked free-text search |
-| `get_todo` | Fetch one by id |
-| `create_todo` | Add one in any status; returns the new id |
-| `update_todo` | Patch any subset of fields; `clear` empties a nullable one |
-| `complete_todo` | Mark done |
-| `reopen_todo` | Back to `todo` or `in_progress` |
-| `delete_todo` | Permanent, flagged as such in its description |
-| `todo_stats` | Counts by status, priority, tag; overdue and due-today |
+| `list_tasks` | Filter by Project, status, priority, Assignee, tag, due date; ranked free-text search |
+| `get_task` | Fetch one by identifier (`WEB-42`), with its recent Activity and Comments |
+| `create_task` | Add one to a Project, in any status; returns its identifier |
+| `update_task` | Patch any subset of fields, including status and Assignees, or move it to another Project; `clear` empties a nullable one |
+| `archive_task` / `unarchive_task` | Archive a task (the only way to get rid of one through Claude), or bring it back |
+| `set_checklist` | Add, edit, check, uncheck, move or remove checklist items in one call, all or none |
+| `promote_checklist_item` | Turn a checklist item into a Subtask |
+| `add_dependency` / `remove_dependency` | Mark a task as blocked by another, or undo it; loops are refused |
+| `add_comment` | Comment on a task as the connected Member, marked as through Claude |
+| `edit_comment` | Change one of the connected Member's own Comments |
+| `list_projects` | Every Project and its key |
+| `create_project` | Create a Project |
+| `list_members` | Active Members and their ids, to turn "Priya" into an Assignee |
+| `my_tasks` | The connected Member's My tasks, from every Project, grouped Overdue / Today / Upcoming / No date |
+| `task_stats` | For the workspace or one Project: counts by status and priority, per-Assignee load, done in the last 7 days, Blocked, top tags |
 
-**Resources** — `todos://open` (all unfinished, JSON) and `todos://{id}`.
+Every tool that takes a `task` accepts its Task identifier, an Identifier
+alias, or its id. `create_task` and `update_task` also take a `parent`, for
+Subtasks. Changing the Status of a Blocked task returns a `warning` naming its
+blockers. Claude Mentions people with `@[Name](member id)`, using
+`list_members`. There are deliberately no tools for permanent deletion,
+Members, Invitations, roles, or re-keying and archiving Projects.
 
-**Prompt** — `plan_my_day`, which walks Claude through stats → open todos → a
-short plan.
+**Resources** — `tasks://mine` (the connected Member's My tasks, JSON) and `tasks://{identifier}`.
 
-**Search** covers titles, tags and notes, and orders by how good the match is
-before the usual ordering applies:
+**Prompt** — `plan_my_day`, which has Claude read `my_tasks` and propose a
+short plan for today, optionally around a focus you give it.
+
+**Search** covers identifiers, titles, tags and descriptions, and orders by how
+good the match is before the usual ordering applies:
 
 | Rank | Match |
 | --- | --- |
-| 1 | Title is exactly the query |
-| 2 | Title starts with it |
-| 3 | Title contains it |
-| 4 | A tag is exactly it |
-| 5 | A tag contains it |
-| 6 | Only the notes mention it |
+| 1 | The query is the task's identifier (`web-42` finds WEB-42) |
+| 2 | Title is exactly the query |
+| 3 | Title starts with it |
+| 4 | Title contains it |
+| 5 | A tag is exactly it |
+| 6 | A tag contains it |
+| 7 | Only the description mentions it |
 
-So searching `demo` returns the todo *called* "Demo" above one merely tagged
+So searching `demo` returns the task *called* "Demo" above one merely tagged
 `#demo`, and both above one that mentions the word in passing. `%` and `_` are
 escaped, so they match as literal characters rather than SQL wildcards. The web
 UI and Claude share this — same `search` argument, same ranking.
@@ -291,15 +452,16 @@ Three details that matter more than they look:
 - **Every response carries `today`.** Models are unreliable about the current
   date, and "due Friday" is unanswerable without it. Grounding it in the payload
   is cheaper than hoping.
-- **`update_todo` only sends fields that were supplied.** A partial update from
-  Claude can't blank out notes it never mentioned. Because an omitted argument
+- **`update_task` only sends fields that were supplied.** A partial update from
+  Claude can't blank out a description it never mentioned. Because an omitted argument
   and an explicit `null` are indistinguishable by the time they arrive, erasing
   a field is a separate instruction: `clear=["due_date"]`. Naming a field in
   both places is rejected rather than guessed at.
 - **Expected failures raise `ToolError`.** Anything else reaches the model as a
-  bare `Error executing tool <name>` with no detail. A missing id instead comes
-  back as *"No todo has id … Call `list_todos` to get current ids"*, which
-  Claude can actually recover from.
+  bare `Error executing tool <name>` with no detail. An unknown task instead
+  comes back as *"No task matches 'WEB-99'. Call `list_tasks` with `search` to
+  find its identifier"*, and a stale Description edit tells Claude to call
+  `get_task` and retry with the current version: errors Claude can recover from.
 
 ## Configuration
 
@@ -307,22 +469,24 @@ Three details that matter more than they look:
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | localhost | Must use the `postgresql+psycopg://` scheme |
+| `DATABASE_URL` | local stack | `postgresql://` is rewritten to the async `postgresql+psycopg://` driver |
+| `SUPABASE_URL` | local stack | Access tokens are checked against the signing keys this project publishes |
+| `SUPABASE_JWT_SECRET` | *(blank)* | Only for projects still on the legacy shared JWT secret |
+| `SUPABASE_SECRET_KEY` | *(blank)* | Secret key for broadcasting live updates; blank turns them off |
 | `DB_ECHO` | `false` | Log every SQL statement |
 | `SERVERLESS` | `false` | **Required on Vercel.** NullPool + stateless MCP |
 | `CORS_ORIGINS` | `localhost:3000` | Comma-separated |
 | `MCP_PATH` | `/mcp` | Connector endpoint path |
-| `MCP_API_TOKEN` | *(blank)* | Blank = open endpoint; see the caveat above |
+| `MCP_SERVER_NAME` | `task-manager` | The name the MCP server reports to Claude |
+| `PUBLIC_URL` | *(from request)* | The app's public origin, used in the OAuth metadata; blank = forwarded Host header |
 | `MCP_ALLOWED_HOSTS` | *(blank)* | Blank disables the Host-header check |
 
-`frontend/.env.local`: `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`).
+`frontend/.env.local`: `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`),
+and `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for
+sign-in (from `supabase status` locally; Project Settings → API Keys when
+hosted).
 
-## What this POC leaves out
+## How it was planned
 
-It is single-user and has no login — one shared todo list, and the MCP endpoint
-is authenticated by a bearer token at best. Before this became anything real it
-would need per-user auth carried through to the connector (OAuth, with the
-token identifying a user and RLS policies scoping rows to them), the UI moved
-from polling to Supabase Realtime, and an audit trail of which writes came from
-Claude versus the browser.
-# todo-app-mcp
+The spec and the tickets it was built from are in
+[`.scratch/task-management/`](.scratch/task-management).

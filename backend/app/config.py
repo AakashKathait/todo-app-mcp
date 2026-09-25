@@ -18,15 +18,28 @@ class Settings(BaseSettings):
     )
 
     # --- Database ----------------------------------------------------------
-    # Supabase -> Project Settings -> Database -> Connection string -> URI.
+    # The default is the Supabase CLI local stack (`supabase start`).
+    # For hosted Supabase: Project Settings -> Database -> Connection string -> URI.
     # Use the *Session* or *Transaction* pooler URI (port 5432 / 6543) and
     # swap the scheme for SQLAlchemy's async psycopg driver:
     #   postgresql+psycopg://postgres.<ref>:<password>@<host>:6543/postgres
     database_url: str = Field(
-        default="postgresql+psycopg://postgres:postgres@localhost:5432/postgres",
+        default="postgresql+psycopg://postgres:postgres@127.0.0.1:54322/postgres",
         description="SQLAlchemy async connection URL for the Supabase Postgres database.",
     )
     db_echo: bool = False
+
+    # --- Auth (Supabase Auth; ADR 0001) ------------------------------------
+    # Project URL — the local stack's by default. Access tokens are checked
+    # against the signing keys it publishes, so no secret is needed for them.
+    supabase_url: str = "http://127.0.0.1:54321"
+    # Only for projects still on the legacy shared JWT secret (HS256 tokens).
+    # Leave empty when the project uses signing keys.
+    supabase_jwt_secret: str = ""
+    # Server-side secret key (`supabase status` locally; Project Settings -> API
+    # Keys when hosted). Used to broadcast change announcements and to send
+    # invitation emails; leave empty to turn both off.
+    supabase_secret_key: str = ""
 
     # --- Hosting -----------------------------------------------------------
     # Set true on a serverless platform (Vercel). Two things change:
@@ -45,11 +58,12 @@ class Settings(BaseSettings):
     )
 
     # --- MCP ---------------------------------------------------------------
-    mcp_server_name: str = "todo-list-app"
+    mcp_server_name: str = "task-manager"
     mcp_path: str = "/mcp"
-    # Bearer token required on the MCP endpoint. Leave empty to run the
-    # connector unauthenticated (fine for a local POC, not for anything else).
-    mcp_api_token: str = ""
+    # The app's public origin, e.g. "https://tasks.example.com". It names the
+    # MCP endpoint in the OAuth metadata Claude reads. Empty means work it out
+    # from each request's (forwarded) Host header.
+    public_url: str = ""
     # Host header values the MCP endpoint will accept, e.g.
     # "my-tunnel.ngrok.app,todo.example.com". Empty disables the check, which
     # is what you want while a tunnel URL keeps changing.
