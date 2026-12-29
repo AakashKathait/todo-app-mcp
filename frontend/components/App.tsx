@@ -2,6 +2,7 @@
 
 import type { Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import SignIn from "./SignIn";
 import Workspace from "./Workspace";
 import { becomeMember } from "@/lib/membership";
@@ -58,6 +59,7 @@ export default function App() {
     return (
       <main className="px-4 py-10 sm:py-16">
         <SignIn />
+        <p className="mt-6 text-center text-sm"><Link href="/demo" className="underline">Try the guest board without signing in</Link></p>
       </main>
     );
   }
