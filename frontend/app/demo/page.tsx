@@ -19,6 +19,8 @@ function card(number: number, title: string, status: TaskStatus, person = "Guest
   };
 }
 
+const guestOnly = process.env.NEXT_PUBLIC_GUEST_ONLY === "true";
+
 const samples = [
   card(1, "Collect beta feedback", "backlog", "Sam Lee"),
   card(2, "Record the walkthrough", "todo", "Mira Rao"),
@@ -52,7 +54,7 @@ export default function Demo() {
         <span className="font-semibold">Task Manager · Guest demo</span>
         <div className="flex gap-5">
           <button onClick={reset} className="underline">Reset board</button>
-          <Link href="/" className="underline">Sign in</Link>
+          {!guestOnly && <Link href="/" className="underline">Sign in</Link>}
         </div>
       </header>
       <section className="space-y-4 rounded-2xl border border-line bg-surface p-5">
@@ -91,7 +93,10 @@ export default function Demo() {
         <KanbanBoard tasks={tasks} timezone="UTC" flashing={new Set()} readOnly={false} selected={selected}
           onSetStatus={(task, status) => update(task, {status})} onOpen={task => setSelected(task.id)} />
       </div>
-      <p className="text-ink-soft">This demo uses sample tasks. Shared workspaces and the 17 MCP tools for Claude require a connected member account.{" "}
+      <p className="text-ink-soft">
+        {guestOnly
+          ? "This board uses sample tasks. Sign-in, shared workspaces and MCP are disabled in this demo."
+          : "This demo uses sample tasks. Shared workspaces and the 17 MCP tools for Claude require a connected member account."}{" "}
         <a className="underline" href="https://github.com/AakashKathait/todo-app-mcp#mcp-surface">Explore the MCP tools</a>
       </p>
     </main>

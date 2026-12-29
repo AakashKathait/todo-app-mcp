@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     #   * the MCP transport goes stateless, because consecutive requests from
     #     one client are not guaranteed to reach the same instance.
     serverless: bool = False
+    # Shared with Next.js. Only the in-browser sample board is available in this mode.
+    next_public_guest_only: bool = False
 
     # --- HTTP --------------------------------------------------------------
     # NoDecode keeps pydantic-settings from running json.loads() on the raw

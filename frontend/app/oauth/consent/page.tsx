@@ -1,4 +1,4 @@
-import Consent from "@/components/Consent";
+import { redirect } from "next/navigation";
 
 /**
  * Supabase Auth's OAuth server sends Claude's sign-in here (ADR 0001), with an
@@ -9,6 +9,8 @@ export default async function ConsentPage({
 }: {
   searchParams: Promise<{ authorization_id?: string | string[] }>;
 }) {
+  if (process.env.NEXT_PUBLIC_GUEST_ONLY === "true") redirect("/demo");
+  const { default: Consent } = await import("@/components/Consent");
   const { authorization_id } = await searchParams;
 
   return (

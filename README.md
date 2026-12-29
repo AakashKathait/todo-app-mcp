@@ -304,6 +304,12 @@ https://your-app.vercel.app
    └── /*            ─┴─ service "web"  → frontend/ (Next.js)
 ```
 
+### Guest deployment without a database
+
+Set `NEXT_PUBLIC_GUEST_ONLY=true` on both services, set `SERVERLESS=true` and deploy from the repository root. The homepage and OAuth consent page redirect to `/demo`. Sample edits stay in the current tab. The API reports `guest_only` at `/health` and returns HTTP 503 for workspace and MCP requests.
+
+For a full deployment, configure the database, authentication and URLs below, then unset `NEXT_PUBLIC_GUEST_ONLY` and redeploy both services.
+
 ### 1. Put the schema on hosted Supabase
 
 Vercel can't reach the local stack on your laptop. Create a project at

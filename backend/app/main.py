@@ -120,6 +120,9 @@ def _scrub(text: str) -> str:
 # ---------------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if settings.next_public_guest_only:
+        yield
+        return
     try:
         await db.ping()
         logger.info("database reachable")
@@ -162,6 +165,20 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Total-Count", "mcp-session-id"],
 )
+
+if settings.next_public_guest_only:
+    # The public sample board makes no API calls. Never use local development
+    # defaults or advertise a working OAuth service when the database is absent.
+    @app.middleware("http")
+    async def guest_mode(request: Request, call_next):
+        if request.url.path == "/health" and request.method == "GET":
+            return JSONResponse({"status": "guest_only", "database": "disabled", "mcp": "disabled"})
+        return JSONResponse(
+            {"detail": "Workspace and MCP access are disabled for this guest demo."},
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
+
 
 # The service's three kinds of refusal, mapped once for every route.
 _REFUSALS = {service.NotFound: 404, service.NotPermitted: 403, service.RuleViolated: 409}
