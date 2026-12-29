@@ -1,46 +1,42 @@
 # Task Manager
 
-A shared task manager for a small team, with two front doors onto the same
-work: a Next.js web app, and an MCP server that Claude connects to as each
-Member. Projects, Task identifiers like `WEB-42`, Subtasks, Checklists,
-Dependencies, Assignees, Comments with Mentions, Notifications, a Kanban view
-and My tasks — all usable from the browser or by asking Claude. Every change
-records who made it and whether it came through Claude, and every open browser
-updates within a second.
+Manage a team’s projects in a Next.js Kanban board or ask Claude to do it through the Model Context Protocol (MCP). Both clients work on the same tasks. The activity history shows who made each change and whether they used Claude.
 
-The words used here (Member, Project, Task identifier, Blocked, Archived…) are
-defined in [`CONTEXT.md`](CONTEXT.md); the larger decisions are in
-[`docs/adr/`](docs/adr).
+[Local setup](#1-database-supabase-cli) · [Connect Claude](#4-connect-claude) · [Tests](#6-tests) · [Tool reference](#mcp-surface) · [Deployment](#deploying)
 
-```
-                 ┌─────────────────┐
-                 │  Next.js (3000) │  browser UI, live updates
-                 └────────┬────────┘
-                          │ REST  /api/tasks
-                          ▼
-     ┌────────────────────────────────────────┐
-     │        FastAPI  (8000)                 │
-     │  ┌──────────────┐   ┌───────────────┐  │
-     │  │ REST router  │   │  MCP server   │  │  ← one process, one port
-     │  └──────┬───────┘   └───────┬───────┘  │
-     │         └────────┬──────────┘          │
-     │            app/service.py              │  ← the only place logic lives
-     └────────────────────┬───────────────────┘
-                          │ SQLAlchemy (async, psycopg3)
-                          ▼
-              ┌───────────────────────┐
-              │  Supabase PostgreSQL  │
-              └───────────────────────┘
-                          ▲
-                          │  Streamable HTTP  /mcp
-                 ┌────────┴────────┐
-                 │     Claude      │  custom connector
-                 └─────────────────┘
+## Try one task across both clients
+
+After setup, open the seeded **START** project in your browser. Connect Claude as the same member and ask it to do the following.
+
+> Create a task called “Rehearse the demo” in START, assign it to me, and add a checklist for slides and audio.
+
+Find the new task on the board. Check off **slides** in the browser, then ask Claude which checklist items remain on that task. Open the activity history to compare the two edits. For live updates, set `SUPABASE_SECRET_KEY` in the backend as described in [Frontend](#3-frontend).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Web["Next.js board"] -->|HTTP| REST["REST routes"]
+    Claude["Claude"] -->|Streamable HTTP| MCP["MCP endpoint /mcp"]
+    subgraph API["FastAPI"]
+        REST --> Service["Task service"]
+        MCP --> Service
+    end
+    Service -->|SQLAlchemy| DB[(PostgreSQL)]
+    Service -->|Changed IDs| Live["Supabase Realtime"]
+    Live -->|Refresh affected records| Web
 ```
 
-The MCP tools and the REST endpoints are both thin wrappers over
-[`backend/app/service.py`](backend/app/service.py). Every rule lives there
-once, so the web app and Claude can never disagree about what's allowed.
+The [REST routes](backend/app/routers) and [17 MCP tools](backend/app/mcp_server.py) call the same [Python service](backend/app/service.py). The service checks membership and applies task rules. Supabase Auth handles sign-in and OAuth for Claude.
+
+| What can go wrong | How Task Manager handles it |
+| --- | --- |
+| Two people edit a description at once | A version check rejects the stale edit. The browser shows both versions, and Claude gets instructions to reread the task. |
+| A project move breaks an old reference | The previous identifier still resolves to the task. |
+| A checklist update contains one invalid change | The service applies all changes together or leaves the checklist intact. |
+| A member loses access | The service rejects further actions through either client and preserves the member’s past activity. |
+
+See the [MCP integration tests](backend/tests/test_mcp_tools.py), [domain glossary](CONTEXT.md) and [architecture decisions](docs/adr) for examples and design rationale.
 
 ## Layout
 
@@ -51,7 +47,7 @@ once, so the web app and Claude can never disagree about what's allowed.
 | `backend/app/service.py` | All the rules — the shared core |
 | `backend/app/routers/` | REST API for the web app |
 | `backend/app/mcp_server.py` | MCP tools, resources and a prompt |
-| `backend/app/main.py` | FastAPI app; mounts the MCP endpoint at `/mcp` |
+| `backend/app/main.py` | FastAPI app that mounts the MCP endpoint at `/mcp` |
 | `frontend/` | Next.js 16 App Router UI |
 | `.mcp.json` | Project-scoped MCP config, picked up by Claude Code |
 
@@ -270,7 +266,7 @@ With the UI open in one window and Claude in another:
 - *"Archive everything in the backlog tagged admin."*
 - *"Use the plan my day prompt."*
 
-Each write should flash in the browser within a second or so.
+With Realtime configured, each write should appear in the browser without a manual refresh.
 
 ## 6. Tests
 
