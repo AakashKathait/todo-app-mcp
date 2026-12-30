@@ -30,7 +30,7 @@ export default function SignIn() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name.trim() } },
+          options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin },
         });
         if (error) setError(error.message);
         // With email confirmation on, sign-up returns no session until the link is followed.
@@ -74,7 +74,7 @@ export default function SignIn() {
       <p className="mt-1 text-xs text-ink-soft">
         {mode === "sign-in"
           ? "Sign in to see the workspace's tasks."
-          : "The first person to sign up sets up the workspace. Everyone else needs an invitation."}
+          : "The workspace owner sets up the team. Other members join by invitation."}
       </p>
 
       <form onSubmit={submit} className="mt-5 flex flex-col gap-3">

@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # Keys when hosted). Used to broadcast change announcements and to send
     # invitation emails; leave empty to turn both off.
     supabase_secret_key: str = ""
+    # When set, only this Supabase identity can create the first admin.
+    bootstrap_admin_email: str = ""
 
     # --- Hosting -----------------------------------------------------------
     # Set true on a serverless platform (Vercel). Two things change:

@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import get_settings
 from app.context import Context, Source
 from app.models import (
     CLOSED,
@@ -1602,6 +1603,11 @@ async def join(session: AsyncSession, ctx: Context, identity: Identity, request:
         invitation.status = InvitationStatus.accepted
         invitation.decided_at = ctx.now()
         return await _add_member(session, invitation.workspace_id, identity, request, MemberRole.member)
+
+    # Only a verified Supabase identity may claim a reserved first admin slot.
+    owner = get_settings().bootstrap_admin_email.strip().lower()
+    if owner and identity.email.strip().lower() != owner:
+        raise NotInvited(identity.email)
 
     # The Workspace may exist before anyone joins (the demo seed makes one).
     # Locked, so two people signing up at once can't both be first.

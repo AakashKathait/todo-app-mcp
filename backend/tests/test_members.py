@@ -9,9 +9,17 @@ import pytest
 from pydantic import ValidationError
 
 from app import service
+from app.config import get_settings
 from app.context import Source, make_context
 from app.models import MemberRole, Workspace
-from app.schemas import Identity, JoinRequest, ProfileUpdate, ProjectCreate, TaskCreate
+from app.schemas import (
+    Identity,
+    InvitationCreate,
+    JoinRequest,
+    ProfileUpdate,
+    ProjectCreate,
+    TaskCreate,
+)
 
 
 def _identity(email: str) -> Identity:
@@ -25,6 +33,29 @@ async def test_the_first_person_to_join_becomes_the_admin(session, ctx):
 
     assert member.role is MemberRole.admin
     assert (member.display_name, member.email, member.timezone) == ("Ana", "ana@example.com", "Asia/Kolkata")
+
+
+@pytest.mark.parametrize("seeded", [False, True])
+async def test_only_the_reserved_email_can_claim_the_first_admin(session, ctx, monkeypatch, seeded):
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_email", " Ana@Example.com ")
+    if seeded:
+        session.add(Workspace())
+        await session.commit()
+    with pytest.raises(service.NotInvited):
+        await service.join(session, ctx, _identity("bo@example.com"), JoinRequest(display_name="Bo"))
+
+    owner = await service.join(session, ctx, _identity("ana@example.com"), JoinRequest(display_name="Ana"))
+    assert owner.role is MemberRole.admin
+
+
+async def test_admin_reservation_still_allows_invitations_and_returning_members(session, ctx, as_ana, monkeypatch):
+    monkeypatch.setattr(get_settings(), "bootstrap_admin_email", "ana@example.com")
+    await service.invite(session, as_ana, InvitationCreate(email="bo@example.com"))
+    identity = _identity("bo@example.com")
+    request = JoinRequest(display_name="Bo")
+    member = await service.join(session, ctx, identity, request)
+    assert member.role is MemberRole.member
+    assert (await service.join(session, ctx, identity, request)).id == member.id
 
 
 async def test_the_first_to_join_a_seeded_workspace_still_becomes_the_admin(session, ctx):

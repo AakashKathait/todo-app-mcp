@@ -341,6 +341,11 @@ the frontend's `NEXT_PUBLIC_SUPABASE_URL` and
 redeploy after changing them. In Supabase, set **Authentication → URL
 Configuration → Site URL** to the deployed app's URL.
 
+Before opening sign-up, keep email confirmation enabled in Supabase Auth
+and set the backend's `BOOTSTRAP_ADMIN_EMAIL` to the owner's email.
+If left blank, the first person to join becomes Admin. The setting has no
+effect on existing members or invitations.
+
 **`SERVERLESS=true` is required.** It changes two things that otherwise break:
 
 - **No in-process connection pool.** Vercel runs many short-lived instances; if
