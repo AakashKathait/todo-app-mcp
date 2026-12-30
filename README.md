@@ -322,11 +322,14 @@ supabase link --project-ref <your-project-ref>
 supabase db push      # applies supabase/migrations/ — not the seed
 ```
 
-Take the connection string from **Connect → ORMs** — the pooler host on port
-6543 — and change `postgresql://` to `postgresql+psycopg://`:
+For a new hosted project, the final migration creates a restricted
+`task_api` database role with login disabled. Provision login for that
+role with a unique generated password outside source control. Use the
+transaction pooler host from **Connect → ORMs**, the URL-encoded password
+and the project reference in the backend's sensitive `DATABASE_URL`:
 
 ```
-postgresql+psycopg://postgres.abcdefgh:YOUR-PASSWORD@aws-0-us-east-1.pooler.supabase.com:6543/postgres
+postgresql+psycopg://task_api.YOUR_REF:YOUR_PASSWORD@YOUR_POOLER_HOST:6543/postgres?sslmode=require
 ```
 
 Port `6543` is the transaction pooler. The backend detects that port and turns
