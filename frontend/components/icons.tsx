@@ -107,6 +107,8 @@ export function PriorityIcon({ priority, className = "" }: { priority: TaskPrior
 
 /** Small line icons for navigation and actions: 16px, stroke follows the text colour. */
 const PATHS = {
+  copy: "M5.5 5.5h8v8h-8zM10.5 3V2h-8v8h1",
+  check: "m3 8 3.2 3.2L13 4.5",
   inbox: "M2.5 9.5h3l1 1.5h3l1-1.5h3M3.5 3.5h9l1 6v3h-11v-3z",
   bell: "M8 2.5a3.5 3.5 0 0 0-3.5 3.5v2.5L3 11h10l-1.5-2.5V6A3.5 3.5 0 0 0 8 2.5zM6.5 13a1.5 1.5 0 0 0 3 0",
   folder: "M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z",

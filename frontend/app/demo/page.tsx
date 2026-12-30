@@ -52,7 +52,10 @@ export default function Demo() {
     <main className="mx-auto max-w-7xl space-y-6 p-4 text-sm sm:p-9">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-semibold">Task Manager · Guest demo</span>
-        <div className="flex gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/mcp-guide" target="_blank" rel="noopener" className="font-medium text-accent hover:underline">
+            MCP guide<span className="sr-only"> (opens in a new tab)</span>
+          </Link>
           <button onClick={reset} className="underline">Reset board</button>
           {!guestOnly && <Link href="/" className="underline">Sign in</Link>}
         </div>
@@ -97,7 +100,7 @@ export default function Demo() {
         {guestOnly
           ? "This board uses sample tasks. Sign-in, shared workspaces and MCP are disabled in this demo."
           : "This demo uses sample tasks. Shared workspaces and the 17 MCP tools for Claude require a connected member account."}{" "}
-        <a className="underline" href="https://github.com/AakashKathait/todo-app-mcp#mcp-surface">Explore the MCP tools</a>
+        <Link className="underline" href="/mcp-guide" target="_blank" rel="noopener">Learn how to connect</Link>
       </p>
     </main>
   );

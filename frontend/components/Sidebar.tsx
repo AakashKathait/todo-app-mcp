@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Icon, type IconName } from "./icons";
 import { APP_NAME } from "@/lib/app";
 import { isAdmin } from "@/lib/membership";
@@ -133,6 +134,12 @@ export default function Sidebar({
       </div>
 
       <div className="flex flex-col gap-0.5 border-t border-line pt-3">
+        <Link
+          href="/mcp-guide"
+          className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm text-ink-soft transition hover:bg-surface hover:text-ink"
+        >
+          {icon("link")} MCP guide
+        </Link>
         {isAdmin(me) && <NavItem icon={icon("users")} label="Members" onClick={onMembers} />}
         <button
           onClick={onProfile}

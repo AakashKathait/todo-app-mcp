@@ -60,6 +60,9 @@ export default function App() {
       <main className="px-4 py-10 sm:py-16">
         <SignIn />
         <p className="mt-6 text-center text-sm"><Link href="/demo" className="underline">Try the guest board without signing in</Link></p>
+        <p className="mt-4 text-center text-sm">
+          <Link href="/mcp-guide" className="text-accent underline-offset-4 hover:underline">Connect Claude · MCP guide</Link>
+        </p>
       </main>
     );
   }

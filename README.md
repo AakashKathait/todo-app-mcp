@@ -224,6 +224,8 @@ Set `SUPABASE_SECRET_KEY` in `backend/.env` (`SECRET_KEY` from
 
 ## 4. Connect Claude
 
+Open the [in-app MCP guide](https://task-manager-aakash.vercel.app/mcp-guide) for the server URL, setup steps and example prompts. It's also available in the workspace sidebar, on the sign-in page and on the guest board.
+
 Claude connects **as a Member**. `/mcp` is an OAuth resource server; Supabase
 Auth is the authorization server
 ([ADR 0001](docs/adr/0001-supabase-auth-with-oauth-for-mcp.md)). A request
