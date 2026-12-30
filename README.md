@@ -2,6 +2,8 @@
 
 Manage a team’s projects in a Next.js Kanban board or ask Claude to do it through the Model Context Protocol (MCP). Both clients work on the same tasks. The activity history shows who made each change and whether they used Claude.
 
+[Try the guest board](https://task-manager-aakash.vercel.app/demo) with sample tasks. The demo runs in your browser. Sign-in and Claude integration require a configured backend.
+
 [Local setup](#1-database-supabase-cli) · [Connect Claude](#4-connect-claude) · [Tests](#6-tests) · [Tool reference](#mcp-surface) · [Deployment](#deploying)
 
 ## Try one task across both clients
